@@ -190,3 +190,40 @@ it('저장이 막힌 창에서도 라인업을 짤 수 있다', () => {
   expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
   vi.unstubAllGlobals()
 })
+
+it('순위의 맞대결 표는 양쪽에서 보아도 맞는다', () => {
+  render(<App start="standings" />)
+  const t = document.querySelector('.vs')!
+  const rows = [...t.querySelectorAll('tbody tr')].map(r => [...r.querySelectorAll('td')].slice(1).map(c => c.textContent!))
+  rows.forEach((r, i) => r.forEach((c, j) => {
+    if (i === j) return expect(c).toBe('')
+    if (c === '-') return expect(rows[j][i]).toBe('-')
+    const [w, l, d] = c.split('-'); expect(rows[j][i]).toBe(`${l}-${w}-${d}`)
+  }))
+})
+
+it('라인업에서 자리를 정하면 수비 배치에 이름이 뜬다', () => {
+  render(<App start="lineup" />)
+  const clear = screen.getByRole('button', { name: '비우기' }) as HTMLButtonElement
+  if (!clear.disabled) fireEvent.click(clear)
+  const field = document.querySelector('.field')!
+  expect(field.textContent).not.toContain('변학균')
+  fireEvent.click(screen.getByRole('button', { name: /변학균/ }))
+  fireEvent.change(screen.getByLabelText('1번 수비'), { target: { value: '중견' } })
+  expect(field.textContent).toContain('중견변학균')
+})
+
+it('홈의 팀 선두를 누르면 그 선수로 간다', () => {
+  render(<App start="" />)
+  const first = document.querySelector('.lead button')!
+  const name = first.querySelector('b')!.textContent!
+  fireEvent.click(first)
+  expect(document.querySelector('.phead b')!.textContent).toBe(name)
+})
+
+it('월별 기록을 더하면 시즌 기록이 된다', () => {
+  render(<App start={'player/' + encodeURIComponent('rs|변학균|41')} />)
+  const rows = [...document.querySelectorAll('.mon tbody tr')].map(r => [...r.querySelectorAll('td')].slice(1, 5).map(c => +c.textContent!))
+  const sum = (i: number) => rows.reduce((a, r) => a + r[i], 0)
+  expect([sum(0), sum(1), sum(2)]).toEqual([14, 32, 11])
+})

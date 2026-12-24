@@ -2,8 +2,33 @@ import { useState } from 'react'
 import { batting, cmpGame, f3, otherSide, playerKey, sideOf } from '../core/stats'
 import { checkLineup, emptyLineup, POSITIONS, type Lineup as L, type Position } from '../core/lineup'
 import { MY_TEAM } from '../core/sample'
-import { Badge, Card, dayOf, md, useLeague, useTeam } from './bits'
+import { Badge, Card, Pick, dayOf, md, useLeague, useTeam } from './bits'
 import { useStored } from './store'
+
+const SPOT: [Position, number, number][] = [['좌익', 84, 62], ['중견', 220, 36], ['우익', 356, 62], ['유격', 158, 112], ['2루', 282, 112], ['3루', 84, 168], ['1루', 356, 168], ['투수', 220, 172], ['포수', 220, 254]]
+
+/** 어느 자리가 비었는지 한눈에 보는 수비 배치. PC에서만 보인다. */
+function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: string; name: (key: string) => string }) {
+  return (
+    <section className="card field" aria-label="수비 배치">
+      <svg viewBox="0 0 440 282" role="img" aria-label="수비 배치">
+        <path fill="#E3F4EC" d="M220 268 14 104C96 -20 344 -20 426 104z" />
+        <path fill="#F5EBDB" d="M220 268 112 180C132 92 308 92 328 180z" />
+        <path fill="#E3F4EC" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
+        {SPOT.map(([pos, x, y]) => {
+          const who = name(slots.find(s => s.pos === pos)?.key ?? (pos === '투수' ? pitcher : ''))
+          return (
+            <g key={pos} transform={`translate(${x} ${y})`} textAnchor="middle">
+              <rect x="-34" y="-19" width="68" height="38" rx="8" fill="#fff" stroke={who ? '#0B7A58' : '#CFC6B8'} strokeDasharray={who ? undefined : '3 3'} />
+              <text y="-4" fontSize="10.500" fill="#766D62">{pos}</text>
+              <text y="12" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#2A2320' : '#766D62'}>{who || '-'}</text>
+            </g>
+          )
+        })}
+      </svg>
+    </section>
+  )
+}
 
 export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const l = useLeague(), T = useTeam()
@@ -55,26 +80,27 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   )
   return (
     <div>
-      <div className="bar"><select aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</select><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={22} />상대 보기</button></div>
-      <div className="grid">
+      <div className="bar"><Pick aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</Pick><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={22} />상대 보기</button></div>
+      <div className="grid line">
         <Card title="타순" flush right={<button className="more" disabled={!slots.length} onClick={() => setLu(emptyLineup(g.seq))}>비우기</button>}>
           <ol className="lu">{Array.from({ length: 9 }, (_, i) => {
             const s = slots[i], r = s && by(s.key)
             return <li key={i} className={s ? '' : 'none'}><i>{i + 1}</i>{s ? <>
               <span><b>{r?.name}</b><small>{r?.no} · {f3(r?.avg ?? null)}</small></span>
-              <select aria-label={`${i + 1}번 수비`} value={s.pos} onChange={e => setPos(i, e.target.value as Position)}><option value="">수비</option>{POSITIONS.map(p => <option key={p}>{p}</option>)}</select>
+              <Pick aria-label={`${i + 1}번 수비`} value={s.pos} onChange={e => setPos(i, e.target.value as Position)}><option value="">수비</option>{POSITIONS.map(p => <option key={p}>{p}</option>)}</Pick>
               <button aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}>↑</button><button aria-label="아래로" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>↓</button><button aria-label="빼기" onClick={() => drop(i)}>×</button>
             </> : null}</li>
           })}
-            {dh && <li><i>투</i><span><b>투수</b></span><select aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{all.filter(r => !inOrder(r.key)).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</select></li>}
+            {dh && <li><i>투</i><span><b>투수</b></span><Pick aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{all.filter(r => !inOrder(r.key)).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</Pick></li>}
           </ol>
           <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(' · ') : '아홉 자리가 다 맞아요'}</p>
         </Card>
-        <div>
+        <div className="col">
+          <Field slots={slots} pitcher={dh ? lu.pitcher : ''} name={k => by(k)?.name ?? ''} />
           <Card title="선수" right={<span className="cnt">{rest.length}명</span>}>
             <div className="pool">{rest.map(r => <button key={r.key} disabled={slots.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} · {f3(r.avg)}</small></button>)}</div>
           </Card>
-          <Card title="메모"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>
+          <Card title="메모" cls="memo"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>
           <div className="btns"><button className="pri" disabled={!slots.length} onClick={() => setSheet(true)}>오더지</button></div>
         </div>
       </div>

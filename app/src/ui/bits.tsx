@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from 'react'
 import type { Game, League, Team } from '../core/types'
 import { otherSide, resultOf, sideOf, type Result } from '../core/stats'
 
@@ -27,9 +27,36 @@ export function Tabs<T extends string>({ items, value, onChange }: { items: read
   return <div className="tabs" role="tablist">{items.map(i => <button key={i} role="tab" aria-selected={i === value} className={i === value ? 'on' : ''} onClick={() => onChange(i)}>{i}</button>)}</div>
 }
 
-export const Card = ({ title, right, children, flush }: { title?: string; right?: ReactNode; children: ReactNode; flush?: boolean }) => (
-  <section className={'card' + (flush ? ' flush' : '')}>{title && <header><h2>{title}</h2>{right}</header>}{children}</section>
+export const Card = ({ title, right, children, flush, cls }: { title?: string; right?: ReactNode; children: ReactNode; flush?: boolean; cls?: string }) => (
+  <section className={'card' + (flush ? ' flush' : '') + (cls ? ' ' + cls : '')}>{title && <header><h2>{title}</h2>{right}</header>}{children}</section>
 )
+
+/** 글자와 화살표 자리를 브라우저에 맡기지 않는다. */
+export const Pick = ({ className = '', ...p }: SelectHTMLAttributes<HTMLSelectElement>) => (
+  <span className={'pick ' + className}><select {...p} /><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.500 4.500 6 8l3.500-3.500" fill="none" stroke="#766D62" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+)
+
+/** 옆으로 더 있으면 오른쪽 끝을 흐리고 화살표를 보인다. 끝까지 밀면 사라진다. */
+export function Scroll({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const see = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
+    see()
+    el.addEventListener('scroll', see, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(see)
+    ro?.observe(el)
+    return () => { el.removeEventListener('scroll', see); ro?.disconnect() }
+  }, [])
+  return (
+    <div className={'slide' + (more ? ' more-right' : '')}>
+      <div className="scroll" ref={box}>{children}</div>
+      <button className="next-col" tabIndex={-1} aria-hidden="true" onClick={() => box.current?.scrollBy({ left: 138, behavior: 'smooth' })}><svg viewBox="0 0 12 12"><path d="M4.500 2.500 8 6l-3.500 3.500" fill="none" stroke="#0B7A58" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+    </div>
+  )
+}
 
 export function Kpis({ items }: { items: [label: string, value: string, tone?: string][] }) {
   return <div className="kpis">{items.map(([l, v, t]) => <div key={l}><b className={t}>{v}</b><span>{l}</span></div>)}</div>
@@ -65,7 +92,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
   const stick = cols.map(c => { if (!c.fixed) return undefined; const l = left; left += c.w ?? 46; return l })
   const lastFixed = cols.map(c => !!c.fixed).lastIndexOf(true)
   return (
-    <div className="scroll">
+    <Scroll>
       <table className="st">
         <thead><tr>
           {rank && <th className="rk stick" style={{ left: 0 }} />}
@@ -87,7 +114,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
           )
         })}</tbody>
       </table>
-    </div>
+    </Scroll>
   )
 }
 
