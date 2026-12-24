@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { batting, cmpGame, f3, otherSide, playerKey, sideOf } from '../core/stats'
+import { checkLineup, emptyLineup, POSITIONS, type Lineup as L, type Position } from '../core/lineup'
+import { MY_TEAM } from '../core/sample'
+import { Badge, Card, dayOf, md, useLeague, useTeam } from './bits'
+import { useStored } from './store'
+
+export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
+  const l = useLeague(), T = useTeam()
+  const ahead = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done').sort(cmpGame)
+  const g = l.games.find(x => x.seq === seq && sideOf(x, MY_TEAM)) ?? ahead[0]
+  const [lu, setLu] = useStored<L>(`lineup-${g?.seq ?? 0}`, emptyLineup(g?.seq ?? 0))
+  const [sheet, setSheet] = useState(false)
+  const [copied, setCopied] = useState('')
+  if (!g) return <Card><p className="empty">남은 경기가 없어요</p></Card>
+  const roster = batting(l.games, MY_TEAM).sort((a, b) => b.pa - a.pa)
+  // 타석이 없는 투수도 명단에 넣는다
+  const extra = l.games.flatMap(x => { const s = sideOf(x, MY_TEAM); return s ? x.pit[s] : [] }).filter((p, i, a) => a.findIndex(q => q.name === p.name && q.no === p.no) === i)
+    .filter(p => !roster.some(r => r.name === p.name && r.no === p.no)).map(p => ({ key: playerKey(MY_TEAM, p), name: p.name, no: p.no, pos: '투수', avg: null }))
+  const seen = [...roster.map(r => ({ key: r.key, name: r.name, no: r.no, pos: r.pos, avg: r.avg })), ...extra]
+  const all = [...seen, ...(l.roster ?? []).map(p => ({ ...p, key: playerKey(MY_TEAM, p), avg: null })).filter(p => !seen.some(x => x.key === p.key))]
+  const by = (k: string) => all.find(r => r.key === k)
+  const opp = g[otherSide(sideOf(g, MY_TEAM)!)]
+  const slots = lu.slots
+  const dh = slots.some(s => s.pos === '지명')
+  const inOrder = (k: string) => slots.some(s => s.key === k)
+  const rest = all.filter(r => !inOrder(r.key) && !(dh && lu.pitcher === r.key))
+  const problems = checkLineup(lu)
+  const add = (k: string) => setLu(p => {
+    if (p.slots.length >= 9 || p.slots.some(s => s.key === k)) return p
+    const want = by(k)!.pos as Position
+    return { ...p, pitcher: p.pitcher === k ? '' : p.pitcher, slots: [...p.slots, { key: k, pos: POSITIONS.includes(want) && !p.slots.some(s => s.pos === want) ? want : '' }] }
+  })
+  const move = (i: number, d: number) => setLu(p => { const s = [...p.slots], j = i + d; if (j < 0 || j >= s.length) return p; [s[i], s[j]] = [s[j], s[i]]; return { ...p, slots: s } })
+  const setPos = (i: number, pos: Position | '') => setLu(p => ({ ...p, slots: p.slots.map((s, n) => (n === i ? { ...s, pos } : s)) }))
+  const drop = (i: number) => setLu(p => ({ ...p, slots: p.slots.filter((_, n) => n !== i) }))
+
+  const text = () => [`${T(MY_TEAM).name} 오더`, `${+g.date.slice(5, 7)}월 ${+g.date.slice(8)}일 (${dayOf(g.date)}) ${g.time} ${g.venue}`, `상대 ${T(opp).name}`, '', ...slots.map((s, i) => `${i + 1}. ${by(s.key)?.name ?? ''} ${s.pos}`.trim()), ...(dh ? [`투수 ${by(lu.pitcher)?.name ?? ''}`.trim()] : []), ...(lu.memo ? ['', lu.memo] : [])].join('\n')
+  const copy = () => { const t = text(); (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => setCopied('복사했어요'), () => setCopied(t)) }
+
+  if (sheet) return (
+    <Card>
+      <div className="sheet">
+        <h2>{T(MY_TEAM).name} 오더</h2>
+        <p>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} · {g.venue} · 상대 {T(opp).name}</p>
+        <table><thead><tr><th>타순</th><th>번호</th><th>이름</th><th>수비</th></tr></thead>
+          <tbody>{Array.from({ length: 9 }, (_, i) => { const s = slots[i], r = s && by(s.key); return <tr key={i}><td>{i + 1}</td><td>{r?.no}</td><td>{r?.name}</td><td>{s?.pos}</td></tr> })}
+            {dh && <tr><td>투수</td><td>{by(lu.pitcher)?.no}</td><td>{by(lu.pitcher)?.name}</td><td>투수</td></tr>}</tbody></table>
+        <p className="bn"><b>후보</b> {rest.map(r => `${r.name}(${r.no})`).join('  ')}</p>
+        {lu.memo && <p className="bn"><b>메모</b> {lu.memo}</p>}
+      </div>
+      <div className="btns noprint"><button className="pri" onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}<button onClick={() => { setSheet(false); setCopied('') }}>고치기</button></div>
+      {copied && <pre className="cp noprint" role="status">{copied}</pre>}
+    </Card>
+  )
+  return (
+    <div>
+      <div className="bar"><select aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</select><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={22} />상대 보기</button></div>
+      <div className="grid">
+        <Card title="타순" flush right={<button className="more" disabled={!slots.length} onClick={() => setLu(emptyLineup(g.seq))}>비우기</button>}>
+          <ol className="lu">{Array.from({ length: 9 }, (_, i) => {
+            const s = slots[i], r = s && by(s.key)
+            return <li key={i} className={s ? '' : 'none'}><i>{i + 1}</i>{s ? <>
+              <span><b>{r?.name}</b><small>{r?.no} · {f3(r?.avg ?? null)}</small></span>
+              <select aria-label={`${i + 1}번 수비`} value={s.pos} onChange={e => setPos(i, e.target.value as Position)}><option value="">수비</option>{POSITIONS.map(p => <option key={p}>{p}</option>)}</select>
+              <button aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}>↑</button><button aria-label="아래로" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>↓</button><button aria-label="빼기" onClick={() => drop(i)}>×</button>
+            </> : null}</li>
+          })}
+            {dh && <li><i>투</i><span><b>투수</b></span><select aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{all.filter(r => !inOrder(r.key)).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</select></li>}
+          </ol>
+          <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(' · ') : '아홉 자리가 다 맞아요'}</p>
+        </Card>
+        <div>
+          <Card title="선수" right={<span className="cnt">{rest.length}명</span>}>
+            <div className="pool">{rest.map(r => <button key={r.key} disabled={slots.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} · {f3(r.avg)}</small></button>)}</div>
+          </Card>
+          <Card title="메모"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>
+          <div className="btns"><button className="pri" disabled={!slots.length} onClick={() => setSheet(true)}>오더지</button></div>
+        </div>
+      </div>
+    </div>
+  )
+}

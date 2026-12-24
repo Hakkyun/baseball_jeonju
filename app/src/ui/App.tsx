@@ -1,0 +1,81 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { League } from '../core/types'
+import { sampleLeague } from '../core/sample'
+import { LeagueCtx } from './bits'
+import { BoxScore, Games, Home, Player, Scout, Squad, Standings } from './screens'
+import { Lineup } from './lineup'
+import { Me } from './me'
+
+const MENU = [
+  ['', '홈', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z'],
+  ['squad', '선수단', 'M8 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500zM16 11a3 3 0 1 0-1-5.800M16 13.500c3.500 0 6 2.500 6 6.500h-5'],
+  ['lineup', '라인업', 'M6 4h12v17H6zM9 2.500h6V6H9zM9 11h6M9 15h6'],
+  ['games', '경기', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 5.500c3 3.500 3 9.500 0 13M18 5.500c-3 3.500-3 9.500 0 13'],
+  ['standings', '순위', 'M4 20v-7h4v7zM10 20V5h4v15zM16 20v-10h4v10z'],
+  ['me', '내 야구', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.500 3.500-7 8-7s8 2.500 8 7z'],
+] as const
+const TITLE: Record<string, string> = { '': 'Rising Star', squad: '선수단', lineup: '라인업', games: '경기', standings: '순위', me: '내 야구', player: '선수', game: '경기 기록', scout: '상대 보기' }
+const PARENT: Record<string, string> = { player: 'squad', game: 'games', scout: 'standings' }
+
+export const parse = (h: string) => h.replace(/^#?\/?/, '').split('/').map(x => { try { return decodeURIComponent(x) } catch { return x } })
+
+const norm = (h: string) => { try { return decodeURIComponent(h) } catch { return h } }
+const here = () => (typeof location === 'undefined' ? '' : location.hash.startsWith('#/') ? norm(location.hash.slice(2)) : '')
+const depth = () => { try { return (history.state?.depth as number) ?? 0 } catch { return 0 } }
+
+export function Screen({ path, go }: { path: string[]; go: (h: string) => void }) {
+  const [a, b, c] = path
+  switch (a) {
+    case 'squad': return <Squad go={go} />
+    case 'player': return <Player key={b} id={b} kind={c} go={go} />
+    case 'games': return <Games go={go} />
+    case 'game': return <BoxScore key={b} seq={+b} go={go} />
+    case 'standings': return <Standings go={go} />
+    case 'scout': return <Scout key={b} team={b} go={go} />
+    case 'lineup': return <Lineup key={b} seq={b ? +b : undefined} go={go} />
+    case 'me': return <Me tab={b} go={go} />
+    default: return <Home go={go} />
+  }
+}
+
+export function App({ league, start }: { league?: League; start?: string }) {
+  const data = useMemo(() => league ?? sampleLeague(), [league])
+  // 주소가 기준이다. 주소를 못 바꾸는 창에서는 own에 쌓아 둔 길로 돌아간다.
+  const [cur, setCur] = useState(() => (start === undefined ? here() : norm(start)))
+  const own = useRef<string[]>([])
+  const go = (to: string) => {
+    const h = norm(to)
+    if (h === cur) return
+    own.current.push(cur)
+    try { history.pushState({ depth: depth() + 1 }, '', '#/' + h) } catch { /* 아래 own으로 돌아간다 */ }
+    setCur(h)
+  }
+  const back = () => {
+    if (depth() > 0 && here() === cur) return history.back()
+    const prev = own.current.pop() ?? PARENT[parse(cur)[0]] ?? ''
+    try { history.replaceState({ depth: 0 }, '', '#/' + prev) } catch { /* 화면만 바꾼다 */ }
+    setCur(prev)
+  }
+  useEffect(() => {
+    const pop = () => { own.current.pop(); setCur(here()) }
+    addEventListener('popstate', pop)
+    return () => removeEventListener('popstate', pop)
+  }, [])
+  useEffect(() => { try { scrollTo(0, 0) } catch { /* 시험 환경 */ } }, [cur])
+  const path = parse(cur)
+  const root = path[0] in PARENT ? PARENT[path[0]] : path[0]
+  const sub = path[0] in PARENT
+  const nav = (cls: string) => <nav className={cls}>{MENU.map(([id, label, d]) => <button key={id} aria-current={root === id ? 'page' : undefined} onClick={() => go(id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>{label}</button>)}</nav>
+  return (
+    <LeagueCtx.Provider value={data}>
+      <div className="app">
+        <aside><b className="brand">Rising Star</b>{nav('side')}</aside>
+        <div className="main">
+          <header className="top">{sub && <button aria-label="뒤로" onClick={back}>‹</button>}<h1>{TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && path[1] !== '기록') ? ' · 예시 기록' : ''}</span></header>
+          <main><Screen path={path} go={go} /></main>
+        </div>
+        {nav('bottom')}
+      </div>
+    </LeagueCtx.Provider>
+  )
+}
