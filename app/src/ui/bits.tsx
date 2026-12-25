@@ -20,6 +20,11 @@ export function Badge({ team, size = 28 }: { team: Team; size?: number }) {
   )
 }
 
+/** 색 머리말 위에 놓는 흰 방패 */
+export const Shield = ({ text }: { text: string }) => (
+  <svg className="bdg" width="52" height="52" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 6v11c0 7-5.500 11-13 13.500C8.500 28 3 24 3 17V6z" fill="#fff" /><text x="16" y="20.500" textAnchor="middle" fontSize="12" fontWeight="800" fill="#2A2320">{text}</text></svg>
+)
+
 export const Res = ({ r }: { r: Result }) => <span className={'res ' + (r === '승' ? 'w' : r === '패' ? 'l' : 'd')}>{r}</span>
 export const Form = ({ form }: { form: Result[] }) => <span className="form">{form.map((r, i) => <Res key={i} r={r} />)}</span>
 

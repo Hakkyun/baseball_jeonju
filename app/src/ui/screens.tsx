@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import type { BatLine, PitLine, Side } from '../core/types'
 import { batting, cmpGame, doneGames, f2, f3, gbText, ip, otherSide, pitching, playerKey, playerLog, resultOf, sideOf, standings, threats, type BatSum, type PitSum, type Standing } from '../core/stats'
 import { ME, MY_TEAM } from '../core/sample'
-import { useTab } from './store'
-import { Badge, Card, Pick, dayOf, daysTo, Form, GameRow, Kpis, md, Res, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
+import type { Lineup as Saved } from '../core/lineup'
+import { read, useStored, useTab } from './store'
+import { dayRoutine, todayName, useRoutineDone } from './practice'
+import { Badge, Card, Pick, Shield, dayOf, daysTo, Form, GameRow, Kpis, md, Res, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
 
 export type Go = (hash: string) => void
 export const MY_KEY = playerKey(MY_TEAM, ME)
@@ -60,6 +62,30 @@ export function PlayersTable({ team, kind, go }: { team: string; kind: '타자' 
     : <><StatTable key="p" rows={pits} cols={PIT_COLS} sort="era" rowKey={r => r.key} name={r => <Nm p={r} sub={r.gs * 2 > r.g ? '선발' : '구원'} />} me={me} onRow={onRow} qualified={r => r.outs >= minOuts} /><p className="cap">비율 순위는 {ip(minOuts)}이닝부터</p></>
 }
 
+interface Memo { id: number; text: string; date: string }
+/** 팀 공지. 로그인이 생기면 팀이 같이 본다. */
+function Notice() {
+  const [all, setAll] = useStored<Memo[]>('notice', [])
+  const [text, setText] = useStored<string | null>('notice-draft', null)
+  const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: new Date().toISOString().slice(0, 10) }, ...a]); setText(null) }
+  return (
+    <Card title="공지" flush cls="notice" right={text === null ? <button className="more" onClick={() => setText('')}>쓰기</button> : undefined}>
+      {text !== null && <div className="nw"><textarea aria-label="공지" rows={2} value={text} onChange={e => setText(e.target.value)} /><div className="btns"><button className="pri" disabled={!text.trim()} onClick={put}>올리기</button><button onClick={() => setText(null)}>닫기</button></div></div>}
+      {all.length ? <ul>{all.slice(0, 3).map(m => <li key={m.id}><p>{m.text}</p><small>{md(m.date)}</small><button aria-label="공지 삭제" onClick={() => setAll(a => a.filter(x => x.id !== m.id))}>×</button></li>)}</ul> : text === null && <p className="empty">없음</p>}
+    </Card>
+  )
+}
+
+function Today({ go }: { go: Go }) {
+  const d = todayName(), r = dayRoutine(d)
+  const [done, flip] = useRoutineDone()
+  return (
+    <Card title={`${d}요일 루틴`} flush cls="todayc" right={<button className="more" onClick={() => go('me/루틴')}>전체</button>}>
+      <ul className="today">{r.items.map(i => <li key={i.name}><label><input type="checkbox" checked={done.includes(i.name)} onChange={() => flip(i.name)} /><b>{i.name}</b><span>{i.sets}</span></label></li>)}</ul>
+    </Card>
+  )
+}
+
 export function Home({ go }: { go: Go }) {
   const l = useLeague(), T = useTeam()
   const table = useMemo(() => standings(l), [l])
@@ -88,7 +114,7 @@ export function Home({ go }: { go: Go }) {
   return (
     <div className="grid home">
       {next && opp && os && (
-        <Card title="다음 경기" right={<span className="dday">{daysTo(l.today, next.date) === 0 ? '오늘' : `D-${daysTo(l.today, next.date)}`}</span>}>
+        <Card title="다음 경기" cls="nx" right={<span className="dday">{daysTo(l.today, next.date) === 0 ? '오늘' : `D-${daysTo(l.today, next.date)}`}</span>}>
           <div className="next">
             <Badge team={T(opp)} size={52} />
             <div><b>{T(opp).name}</b><span>{md(next.date)} ({dayOf(next.date)}) {next.time} · {next.venue}</span><span>{os.rank}위 · {os.w}승 {os.l}패 {os.d}무</span></div>
@@ -97,13 +123,17 @@ export function Home({ go }: { go: Go }) {
           <div className="btns"><button className="pri" onClick={() => go(`lineup/${next.seq}`)}>라인업 짜기</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
         </Card>
       )}
-      <Card title="내 기록" right={<button className="more" onClick={() => go('me')}>전체</button>}>
+      {!next && my.g > 0 && <Card title={`${l.season} 시즌`} cls="nx" right={<button className="more" onClick={() => go('standings')}>순위</button>}>
+        <div className="next"><Badge team={T(MY_TEAM)} size={52} /><div><b>{my.rank}위 · 승점 {my.pts}</b><span>{my.g}경기 {my.w}승 {my.l}패 {my.d}무</span><span>득점 {my.rs} · 실점 {my.ra}</span></div></div>
+      </Card>}
+      <Notice />
+      <Card title="내 기록" cls="mine" right={<button className="more" onClick={() => go('me')}>전체</button>}>
         {b && <Kpis items={[['타율', f3(b.avg), 'pink'], ['안타', String(b.h)], ['타점', String(b.rbi)], ['OPS', f3(b.ops)]]} />}
-        {!b && !p && <p className="empty">아직 뛴 경기가 없어요</p>}
+        {!b && !p && <p className="empty">출전 기록 없음</p>}
         {p && <Kpis items={[['방어율', f2(p.era), 'mint'], ['이닝', ip(p.outs)], ['삼진', String(p.so)], ['승-패', `${p.w}-${p.l}`]]} />}
       </Card>
       <Card title="최근 경기" flush right={<button className="more" onClick={() => go('games')}>전체</button>}>
-        {!recent.length && <p className="empty">아직 끝난 경기가 없어요</p>}
+        {!recent.length && <p className="empty">끝난 경기 없음</p>}
         {recent.slice(0, 3).map(g => <GameRow key={g.seq} g={g} team={MY_TEAM} go={go} />)}
       </Card>
       <Card title="순위" flush right={<button className="more" onClick={() => go('standings')}>전체</button>}>
@@ -111,6 +141,7 @@ export function Home({ go }: { go: Go }) {
           <li key={s.team} className={s.team === MY_TEAM ? 'me' : ''}><button onClick={() => go(s.team === MY_TEAM ? 'squad' : `scout/${s.team}`)}><i>{s.rank}</i><Badge team={T(s.team)} size={24} /><b>{T(s.team).name}</b><Form form={s.form} /><em>{s.pts}</em></button></li>
         ))}</ol>
       </Card>
+      <Today go={go} />
       {recent.length > 0 && <Card title="팀 선두" flush cls="wideonly">
         <div className="lead">{lead.map(([label, rows]) => <div key={label}><h3>{label}</h3><ol>{rows.map(([key, name, v], n) => <li key={key} className={key === MY_KEY ? 'me' : ''}><button onClick={() => go('player/' + encodeURIComponent(key) + (label === '방어율' || label === '탈삼진' ? '/투구' : ''))}><i>{n + 1}</i><b>{name}</b><em>{v}</em></button></li>)}</ol></div>)}</div>
       </Card>}
@@ -139,11 +170,11 @@ export function Player({ id, kind, go, bare }: { id: string; kind?: string; go: 
     return { m, n: games.length, b: batting(games, team).find(x => x.key === id), p: pitching(games, team).find(x => x.key === id) }
   })
   const who = b ?? p
-  if (!who) return <Card><p className="empty">기록이 없는 선수예요</p></Card>
+  if (!who) return <Card><p className="empty">기록 없음</p></Card>
   return (
     <div className={bare ? '' : 'grid prof'}>
       <div><Card flush>
-        {!bare && <div className="phead" style={{ background: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}><span className="no">{who.no}</span><div><b>{who.name}</b><span>{b?.pos ?? '투수'}{both && b.pos !== '투수' ? ' · 투수' : ''}</span><button onClick={() => go(team === MY_TEAM ? 'squad' : `scout/${team}`)}>{T(team).name} · {st?.rank}위</button></div></div>}
+        {!bare && <div className="phead" style={{ background: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}><Shield text={who.no || '-'} /><div><b>{who.name}</b><span>{b?.pos ?? '투수'}{both && b.pos !== '투수' ? ' · 투수' : ''}</span><button onClick={() => go(team === MY_TEAM ? 'squad' : `scout/${team}`)}>{T(team).name} · {st?.rank}위</button></div>{st && st.form.length > 0 && <div className="pform"><span>최근 5경기</span><Form form={st.form} /></div>}</div>}
         {both && <Tabs items={['타격', '투구'] as const} value={t} onChange={setT} />}
         {t === '타격' && b && <>
           <Kpis items={[['타율', f3(b.avg), 'pink'], ['안타', String(b.h)], ['타점', String(b.rbi)], ['출루', f3(b.obp)]]} />
@@ -175,16 +206,33 @@ export function Games({ go }: { go: Go }) {
   const l = useLeague()
   const [team, setTeam] = useTab('games-team', MY_TEAM)
   const [when, setWhen] = useTab<'지난 경기' | '남은 경기'>('games-when', '지난 경기')
-  const list = l.games.filter(g => (team === 'all' || sideOf(g, team)) && (g.status === 'done') === (when === '지난 경기')).sort(cmpGame)
-  if (when === '지난 경기') list.reverse()
-  const months = [...new Set(list.map(g => g.date.slice(0, 7)))]
+  const [span, setSpan] = useTab('games-span', 'all')
+  const base = l.games.filter(g => (team === 'all' || sideOf(g, team)) && (g.status === 'done') === (when === '지난 경기')).sort(cmpGame)
+  if (when === '지난 경기') base.reverse()
+  const inMonths = [...new Set(base.map(g => g.date.slice(0, 7)))]
+  const cut = /^\d+$/.test(span) ? base.slice(0, +span) : inMonths.includes(span) ? base.filter(g => g.date.startsWith(span)) : base
+  const months = [...new Set(cut.map(g => g.date.slice(0, 7)))]
   return (
     <div>
-      <div className="bar"><Tabs items={['지난 경기', '남은 경기'] as const} value={when} onChange={setWhen} />
-        <Pick aria-label="팀" value={team} onChange={e => setTeam(e.target.value)}><option value="all">리그 전체</option>{l.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</Pick></div>
-      {months.map(m => <Card key={m} title={`${+m.slice(5)}월`} flush><div className="gl">{list.filter(g => g.date.startsWith(m)).map(g => <GameRow key={g.seq} g={g} team={team === 'all' ? undefined : team} go={go} />)}</div></Card>)}
-      {!list.length && <Card><p className="empty">경기가 없어요</p></Card>}
+      <div className="bar games"><Tabs items={['지난 경기', '남은 경기'] as const} value={when} onChange={w => { setWhen(w); setSpan('all') }} />
+        <Pick aria-label="팀" value={team} onChange={e => setTeam(e.target.value)}><option value="all">리그 전체</option>{l.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</Pick>
+        <Pick aria-label="기간" value={/^\d+$/.test(span) || inMonths.includes(span) ? span : 'all'} onChange={e => setSpan(e.target.value)}><option value="all">모든 달</option><option value="5">{when === '지난 경기' ? '최근' : '다음'} 5경기</option><option value="10">{when === '지난 경기' ? '최근' : '다음'} 10경기</option>{inMonths.map(m => <option key={m} value={m}>{+m.slice(5)}월</option>)}</Pick></div>
+      {months.map(m => <Card key={m} title={`${+m.slice(5)}월`} flush><div className="gl">{cut.filter(g => g.date.startsWith(m)).map(g => <GameRow key={g.seq} g={g} team={team === 'all' ? undefined : team} go={go} />)}</div></Card>)}
+      {!cut.length && <Card><p className="empty">경기 없음</p></Card>}
     </div>
+  )
+}
+
+/** 저장해 둔 라인업. 남은 경기 화면에서 본다. */
+function SavedLineup({ seq, go }: { seq: number; go: Go }) {
+  const lu = read<Saved | null>(`lineup-${seq}`, null)
+  const person = (k: string) => { const [, name, no] = k.split('|'); return { name, no } }
+  if (!lu?.slots.length) return null
+  return (
+    <Card title="라인업" flush right={<button className="more" onClick={() => go(`lineup/${seq}`)}>고치기</button>}>
+      <ol className="mini">{lu.slots.map((s, i) => <li key={s.key}><button onClick={() => go('player/' + encodeURIComponent(s.key))}><i>{i + 1}</i><b>{person(s.key).name}</b><small>{person(s.key).no}</small><em className="ps">{s.pos}</em></button></li>)}
+        {lu.pitcher && <li><button onClick={() => go('player/' + encodeURIComponent(lu.pitcher) + '/투구')}><i /><b>{person(lu.pitcher).name}</b><small>{person(lu.pitcher).no}</small><em className="ps">투수</em></button></li>}</ol>
+    </Card>
   )
 }
 
@@ -202,7 +250,7 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
   const l = useLeague(), T = useTeam()
   const [k, setK] = useTab<'타자' | '투수'>('box', '타자')
   const g = l.games.find(x => x.seq === seq)
-  if (!g) return <Card><p className="empty">없는 경기예요</p></Card>
+  if (!g) return <Card><p className="empty">없는 경기</p></Card>
   const done = g.status === 'done'
   const sides: Side[] = g.home === MY_TEAM ? ['home', 'away'] : ['away', 'home']
   const n = Math.max(5, g.innings.home.length, g.innings.away.length)
@@ -211,10 +259,11 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
   return (
     <div>
       <Card>
-        <p className="gmeta">{g.date.slice(0, 4)}년 {+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} · {g.venue}</p>
+        <p className="gmeta">{g.date.slice(0, 4)}년 {+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} · {g.venue}<span className={'st-' + g.status}>{done ? '경기완료' : g.status === 'playing' ? '경기중' : '경기전'}</span></p>
         <div className="sb">{sides.map((s, i) => <div key={s} className={'sbt' + (i ? ' b' : '')}><span><Badge team={T(g[s])} size={44} />{done && <i className={g.score[s] < g.score[otherSide(s)] ? 'lose' : ''}>{g.score[s]}</i>}</span><b>{T(g[s]).name}</b></div>)}</div>
         {!done && <div className="btns">{sideOf(g, MY_TEAM) && <button className="pri" onClick={() => go(`lineup/${g.seq}`)}>라인업 짜기</button>}<button onClick={() => go(`scout/${g[sides[1]]}`)}>{T(g[sides[1]]).name} 보기</button></div>}
       </Card>
+      {!done && sideOf(g, MY_TEAM) && <SavedLineup seq={g.seq} go={go} />}
       {done && <>
         <Card flush><Scroll><table className="inn"><thead><tr><th />{Array.from({ length: n }, (_, i) => <th key={i}>{i + 1}</th>)}<th className="tot">점수</th><th className="tot">안타</th></tr></thead>
           <tbody>{(['away', 'home'] as Side[]).map(s => <tr key={s}><td>{T(g[s]).name}</td>{Array.from({ length: n }, (_, i) => <td key={i}>{g.innings[s][i] ?? '-'}</td>)}<td className="tot">{g.score[s]}</td><td className="tot">{hits(s)}</td></tr>)}</tbody></table></Scroll></Card>
@@ -258,8 +307,8 @@ export function Standings({ go }: { go: Go }) {
   return (
     <><Card flush>
       <table className="rank"><thead><tr><th className="rk" /><th className="tl">팀</th><th>승점</th><th className="pc">경기</th><th className="pc">승</th><th className="pc">패</th><th className="pc">무</th><th>승차</th><th className="pc">승률</th><th className="pc">득점</th><th className="pc">실점</th><th>최근 5경기</th></tr></thead>
-        <tbody>{rows.map(s => (
-          <tr key={s.team} className={'go' + (s.team === MY_TEAM ? ' me' : '')} onClick={() => open(s)}>
+        <tbody>{rows.map((s, i) => (
+          <tr key={s.team} className={'go' + (s.g && i === 2 ? ' cut' : '') + (s.team === MY_TEAM ? ' me' : '')} onClick={() => open(s)}>
             <td className="rk"><span className={s.g && s.rank <= 3 ? 'm m' + s.rank : ''}>{s.g ? s.rank : '-'}</span></td>
             <td className="tl"><button className="tmc" onClick={e => { e.stopPropagation(); open(s) }}><Badge team={T(s.team)} size={28} /><span><b>{T(s.team).name}</b><small className="mo">{s.g}경기 {s.w}승 {s.l}패 {s.d}무</small></span></button></td>
             <td className="big">{s.pts}</td><td className="pc">{s.g}</td><td className="pc">{s.w}</td><td className="pc">{s.l}</td><td className="pc">{s.d}</td><td>{gbText(s.gb)}</td><td className="pc">{f3(s.pct)}</td><td className="pc">{s.rs}</td><td className="pc">{s.ra}</td><td><Form form={s.form} /></td>
@@ -275,14 +324,14 @@ export function Scout({ team, go }: { team: string; go: Go }) {
   const [k, setK] = useTab<'타자' | '투수'>('scout', '타자')
   const t = useMemo(() => threats(l, team), [l, team])
   const st = standings(l).find(s => s.team === team)
-  if (!st) return <Card><p className="empty">없는 팀이에요</p></Card>
+  if (!st) return <Card><p className="empty">없는 팀</p></Card>
   const h2h = doneGames(l).filter(g => sideOf(g, team) && sideOf(g, MY_TEAM)).reverse()
   const lg = l.teams.map(x => threats(l, x.id).perGame)
   const avg = (key: keyof typeof t.perGame) => lg.reduce((a, x) => a + x[key], 0) / lg.length
   const rows = ([['득점', 'r'], ['도루', 'sb'], ['홈런', 'hr'], ['4사구', 'bb'], ['삼진', 'so']] as const).map(([n, key]) => [n, t.perGame[key], avg(key)] as const)
   return (
     <div>
-      <Card><div className="next"><Badge team={T(team)} size={52} /><div><b>{T(team).name}</b><span>{st.rank}위 · {st.w}승 {st.l}패 {st.d}무 · 승점 {st.pts}</span><Form form={st.form} /></div></div></Card>
+      <Card flush><div className="phead" style={{ background: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}><Shield text={T(team).short} /><div><b>{T(team).name}</b><span>{st.g}경기 {st.w}승 {st.l}패 {st.d}무</span><span>{st.rank}위 · 승점 {st.pts}</span></div>{st.form.length > 0 && <div className="pform"><span>최근 5경기</span><Form form={st.form} /></div>}</div></Card>
       <div className="grid three">
         <Card title="조심할 타자" flush><ol className="thr">{t.bats.slice(0, 4).map(b => <li key={b.key}><button onClick={() => go('player/' + encodeURIComponent(b.key))}><i>{b.no}</i><span><b>{b.name}</b><small>{b.pos} · {b.h}안타 {b.hr}홈런 {b.sb}도루</small></span><em>{f3(b.ops)}<small>OPS</small></em></button></li>)}</ol></Card>
         <Card title="나올 투수" flush><ol className="thr">{t.pits.slice(0, 4).map(p => <li key={p.key}><button onClick={() => go('player/' + encodeURIComponent(p.key) + '/투구')}><i>{p.no}</i><span><b>{p.name}</b><small>{ip(p.outs)}이닝 · 삼진 {p.so} · 4사구 {p.bb}</small></span><em>{f2(p.era)}<small>방어율</small></em></button></li>)}</ol></Card>
