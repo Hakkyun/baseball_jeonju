@@ -6,6 +6,7 @@ import type { Lineup as Saved } from '../core/lineup'
 import { read, useStored, useTab } from './store'
 import { dayRoutine, todayName, useRoutineDone } from './practice'
 import { Badge, Card, Pick, Shield, dayOf, daysTo, Form, GameRow, Kpis, md, Res, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
+import { PhoneHome, useNarrow } from './phone'
 
 export type Go = (hash: string) => void
 export const MY_KEY = playerKey(MY_TEAM, ME)
@@ -62,7 +63,7 @@ export function PlayersTable({ team, kind, go }: { team: string; kind: '타자' 
     : <><StatTable key="p" rows={pits} cols={PIT_COLS} sort="era" rowKey={r => r.key} name={r => <Nm p={r} sub={r.gs * 2 > r.g ? '선발' : '구원'} />} me={me} onRow={onRow} qualified={r => r.outs >= minOuts} /><p className="cap">비율 순위는 {ip(minOuts)}이닝부터</p></>
 }
 
-interface Memo { id: number; text: string; date: string }
+export interface Memo { id: number; text: string; date: string }
 /** 팀 공지. 로그인이 생기면 팀이 같이 본다. */
 function Notice() {
   const [all, setAll] = useStored<Memo[]>('notice', [])
@@ -86,7 +87,8 @@ function Today({ go }: { go: Go }) {
   )
 }
 
-export function Home({ go }: { go: Go }) {
+export const Home = ({ go }: { go: Go }) => (useNarrow() ? <PhoneHome go={go} /> : <WideHome go={go} />)
+function WideHome({ go }: { go: Go }) {
   const l = useLeague(), T = useTeam()
   const table = useMemo(() => standings(l), [l])
   const mine = l.games.filter(g => sideOf(g, MY_TEAM)).sort(cmpGame)

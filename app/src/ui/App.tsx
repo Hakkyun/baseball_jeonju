@@ -71,7 +71,7 @@ export function App({ league, start }: { league?: League; start?: string }) {
       <div className="app">
         <aside><b className="brand">Rising Star</b>{nav('side')}</aside>
         <div className="main">
-          <header className="top">{sub && <button aria-label="뒤로" onClick={back}>‹</button>}<h1>{TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && !['기록', '일정'].includes(path[1])) ? ' · 예시 기록' : ''}</span></header>
+          <header className={'top' + (TITLE[path[0]] && path[0] ? '' : ' home')}>{sub && <button aria-label="뒤로" onClick={back}>‹</button>}<h1>{TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && !['기록', '일정'].includes(path[1])) ? ' · 예시 기록' : ''}</span></header>
           <main><Screen path={path} go={go} /></main>
         </div>
         {nav('bottom')}
