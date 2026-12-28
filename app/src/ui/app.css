@@ -214,7 +214,7 @@ aside{display:block;position:sticky;top:0;flex:none;width:216px;height:100vh;pad
 .bar .tabs .on{background:var(--mint);color:var(--on)}
 .card .tabs .on{border-bottom-color:var(--mint)}
 .lead li:first-child em{color:var(--hot)}.lead>div:nth-child(n+3) li:first-child em{color:var(--pit)}.lead li.me:first-child em{color:var(--pink)}.lead>div:nth-child(n+3) li.me:first-child em{color:#08704F}
-aside :focus-visible,.top :focus-visible,.hero :focus-visible,.bar .tabs .on:focus-visible,.btns .pri:focus-visible{outline-color:currentColor}
+aside :focus-visible,.top :focus-visible,.hero :focus-visible,.bar .tabs .on:focus-visible,.week .on:focus-visible,.att .on:focus-visible,.seg .on:focus-visible,.btns .pri:focus-visible{outline-color:currentColor}
 @media (max-width:899px){.top:not(.tint){background:var(--mint);color:var(--on)}.top span{color:inherit}main{background:linear-gradient(var(--mint) 44px,transparent 44px)}}
 @media (max-width:374px){.m{width:20px;height:20px;margin:0 -5px;line-height:20px}}
 @media (min-width:900px){aside{background:var(--mint)}.side button{color:var(--on)}.side [aria-current]{background:#fff;color:var(--on)}}
