@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import warmup from '../core/warmup.json'
 import batting from '../core/batting.json'
 import routineJson from '../../../data/routine.json'
-import { Card, Tabs } from './bits'
+import { Card, Chev, Tabs } from './bits'
 import { useStored, useTab } from './store'
 
 interface Item { name: string; sets: string; points: string[] }
@@ -17,38 +17,37 @@ export function useRoutineDone() {
   return [done, (n: string) => setDone(d => (d.includes(n) ? d.filter(x => x !== n) : [...d, n]))] as const
 }
 
-function Weekly() {
+function Weekly({ head }: { head: ReactNode }) {
   const today = todayName()
   const [day, setDay] = useState<Day>(today)
   const [done, flip] = useRoutineDone()
   const [open, setOpen] = useState<string | null>(null)
   const r = routine[day]
   return (
-    <Card flush>
+    <Card flush>{head}
       <div className="week" role="tablist">{WEEK.map(d => <button key={d} role="tab" aria-selected={d === day} className={d === day ? 'on' : ''} onClick={() => { setDay(d); setOpen(null) }}>{d}<i>{d === today ? '오늘' : ''}</i></button>)}</div>
       <p className="rnote"><b>{day}요일</b>{r.note}</p>
       <ul className="rt">{r.items.map(i => (
         <li key={i.name}><div className="rh">
           {day === today && <input type="checkbox" aria-label={i.name} checked={done.includes(i.name)} onChange={() => flip(i.name)} />}
-          <button aria-expanded={open === i.name} onClick={() => setOpen(open === i.name ? null : i.name)}><b>{i.name}</b><span>{i.sets}</span><Chev open={open === i.name} /></button></div>
+          <button aria-expanded={open === i.name} onClick={() => setOpen(open === i.name ? null : i.name)}><b>{i.name}</b><span>{i.sets}</span><Chev to={open === i.name ? 'up' : 'down'} /></button></div>
           {open === i.name && <ul>{i.points.map((p, n) => <li key={n}>{p}</li>)}</ul>}</li>
       ))}</ul>
     </Card>
   )
 }
-const Chev = ({ open }: { open: boolean }) => <svg className={'chev' + (open ? ' up' : '')} viewBox="0 0 12 12" aria-hidden="true"><path d="M2.500 4.500 6 8l3.500-3.500" fill="none" stroke="#766D62" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
 type Move = (typeof warmup)['moves'][keyof (typeof warmup)['moves']]
 const MOVES = warmup.moves as unknown as Record<string, Move>
 const TONE: Record<string, string> = { 조깅: 't0', '동적 스트레칭': 't1', '정적 스트레칭': 't2', 활성화: 't3', 재거밴드: 't3', 캐치볼: 't1', '불펜 피칭': 't4' }
-function Warm({ kind }: { kind: 'full' | 'short' }) {
+function Warm({ kind, head }: { kind: 'full' | 'short'; head: ReactNode }) {
   const { rows, after } = warmup[kind]
   const last = rows[rows.length - 1]
   const end = parseInt(last.len.replace(/\D/g, ''))
   const till = (i: number) => rows[i + 1]?.at ?? end
   const [open, setOpen] = useState('')
   return (
-    <><Card flush>
+    <><Card flush>{head}
       <div className="tbar" aria-hidden="true">{rows.map((r, i) => <span key={i} className={TONE[r.name]} style={{ flexGrow: till(i) - r.at }}>{r.at}</span>)}<em>{end}분</em></div>
       <ol className="wu">{rows.map((r, i) => (
         <li key={i}><span className={'wt ' + TONE[r.name]}>{r.at}–{till(i)}<small>분</small></span>
@@ -70,7 +69,8 @@ const MoveBox = ({ m }: { m: Move }) => (
 const KIND = ['주간', '정규 50분', '약식 30분'] as const
 export function Routine() {
   const [k, setK] = useTab<(typeof KIND)[number]>('routine', '주간')
-  return <div className="narrow"><div className="bar"><Tabs items={KIND} value={k} onChange={setK} /></div>{k === '주간' ? <Weekly /> : <Warm key={k} kind={k === '정규 50분' ? 'full' : 'short'} />}</div>
+  const head = <Tabs items={KIND} value={k} onChange={setK} />
+  return <div className={k === '주간' ? 'narrow' : 'warm'}>{k === '주간' ? <Weekly head={head} /> : <Warm key={k} head={head} kind={k === '정규 50분' ? 'full' : 'short'} />}</div>
 }
 
 /** 타격 기본기. 증상을 누르면 그 자리에서 동작이 펼쳐진다. */
@@ -79,8 +79,8 @@ export function Drills() {
   const d = batting[open]
   return (
     <div className="grid drill">
-      <Card title="타격 기본기" flush><ol className="dl">{batting.map((x, i) => <li key={x.en}><button aria-pressed={i === open} className={i === open ? 'on' : ''} onClick={() => setOpen(i)}><b>{x.title}</b><small>{x.tag}</small></button></li>)}</ol></Card>
-      <Card title={d.title} flush right={<span className="cnt en">{d.en}</span>}>
+      <Card title="타격 기본기"><ol className="dl">{batting.map((x, i) => <li key={x.en}><button aria-pressed={i === open} className={i === open ? 'on' : ''} onClick={() => setOpen(i)}><b>{x.title}</b><small>{x.tag}</small></button></li>)}</ol></Card>
+      <Card title={d.title} right={<span className="cnt en">{d.en}</span>}>
         <div className="ds">{d.steps.map(s => (
           <section key={s.name}><h3>{s.name.replace(/^STEP (\d) · /, '$1. ')}</h3>
             <ol>{s.do.map((t, i) => <li key={i}>{t}</li>)}</ol>

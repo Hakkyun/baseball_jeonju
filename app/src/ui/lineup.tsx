@@ -5,6 +5,7 @@ import { MY_TEAM } from '../core/sample'
 import { Badge, Card, Pick, Tabs, dayOf, md, useLeague, useTeam } from './bits'
 import { useStored } from './store'
 
+const Ic = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const STEP = ['참석', '타순', '오더지'] as const
 
 const SPOT: [Position, number, number][] = [['좌익', 84, 62], ['중견', 220, 36], ['우익', 356, 62], ['유격', 158, 112], ['2루', 282, 112], ['3루', 84, 168], ['1루', 356, 168], ['투수', 220, 172], ['포수', 220, 254]]
@@ -14,16 +15,16 @@ function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: string; n
   return (
     <section className="card field" aria-label="수비 배치">
       <svg viewBox="0 0 440 282" role="img" aria-label="수비 배치">
-        <path fill="#E3F4EC" d="M220 268 14 104C96 -20 344 -20 426 104z" />
-        <path fill="#F5EBDB" d="M220 268 112 180C132 92 308 92 328 180z" />
-        <path fill="#E3F4EC" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
+        <path fill="#CDEFE1" d="M220 268 14 104C96 -20 344 -20 426 104z" />
+        <path fill="#F0E2CB" d="M220 268 112 180C132 92 308 92 328 180z" />
+        <path fill="#CDEFE1" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
         {SPOT.map(([pos, x, y]) => {
           const who = name(slots.find(s => s.pos === pos)?.key ?? (pos === '투수' ? pitcher : ''))
           return (
             <g key={pos} transform={`translate(${x} ${y})`} textAnchor="middle">
-              <rect x="-34" y="-19" width="68" height="38" rx="8" fill="#fff" stroke={who ? '#0B7A58' : '#CFC6B8'} strokeDasharray={who ? undefined : '3 3'} />
-              <text y="-4" fontSize="10.500" fill="#766D62">{pos}</text>
-              <text y="12" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#2A2320' : '#766D62'}>{who || '-'}</text>
+              <rect x="-34" y="-19" width="68" height="38" rx="10" fill="#fff" stroke={who ? '#fff' : '#AEB6B1'} strokeDasharray={who ? undefined : '3 3'} />
+              <text y="-4" fontSize="10.500" fill="#646B67">{pos}</text>
+              <text y="12" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{who || '-'}</text>
             </g>
           )
         })}
@@ -72,23 +73,23 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
 
   const head = (
     <>
-      <div className="bar noprint"><Pick aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</Pick><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={22} />상대 보기</button></div>
+      <div className="bar noprint"><Pick aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</Pick><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={26} />상대 보기</button></div>
       <div className="bar noprint"><Tabs items={STEP} value={step} onChange={x => { setStep(x); setCopied('') }} /></div>
     </>
   )
   if (step === '참석') return (
     <div>{head}
       <Card title="참석" right={<span className="acts"><span className="cnt">{here.length}명</span><button className="more" onClick={() => setHere(here.length === all.length ? [] : all.map(r => r.key))}>{here.length === all.length ? '모두 빼기' : '모두 넣기'}</button></span>}>
-        <div className="pool att">{all.map(r => <button key={r.key} aria-pressed={here.includes(r.key)} className={here.includes(r.key) ? 'on' : ''} onClick={() => flip(r.key)}><b>{r.name}</b><small>{r.pos} · {r.no}</small></button>)}</div>
+        <div className="pool att">{all.map(r => <button key={r.key} aria-pressed={here.includes(r.key)} className={here.includes(r.key) ? 'on' : ''} onClick={() => flip(r.key)}><b>{r.name}</b><small>{r.pos} {r.no}</small></button>)}</div>
       </Card>
       <div className="btns"><button className="pri" onClick={() => setStep('타순')}>타순 짜기</button></div>
     </div>
   )
   if (step === '오더지') return (
-    <div>{head}<Card>
+    <div>{head}<Card cls="paper">
       <div className="sheet">
         <h2>{T(MY_TEAM).name} 오더</h2>
-        <p>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} · {g.venue} · 상대 {T(opp).name}</p>
+        <p>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} {g.venue}, 상대 {T(opp).name}</p>
         <table><thead><tr><th>타순</th><th>번호</th><th>이름</th><th>수비</th></tr></thead>
           <tbody>{Array.from({ length: 9 }, (_, i) => { const s = slots[i], r = s && by(s.key); return <tr key={i}><td>{i + 1}</td><td>{r?.no}</td><td>{r?.name}</td><td>{s?.pos}</td></tr> })}
             {dh && <tr><td>투수</td><td>{by(lu.pitcher)?.no}</td><td>{by(lu.pitcher)?.name}</td><td>투수</td></tr>}</tbody></table>
@@ -103,23 +104,23 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
     <div>
       {head}
       <div className="grid line">
-        <Card title="타순" flush right={<button className="more" disabled={!slots.length} onClick={() => setLu(emptyLineup(g.seq))}>비우기</button>}>
+        <Card title="타순" right={<button className="more" disabled={!slots.length} onClick={() => setLu(emptyLineup(g.seq))}>비우기</button>}>
           <ol className="lu">{Array.from({ length: 9 }, (_, i) => {
             const s = slots[i], r = s && by(s.key)
             return <li key={i} className={s ? '' : 'none'}><i>{i + 1}</i>{s ? <>
-              <span><b>{r?.name}</b><small>{r?.no} · {f3(r?.avg ?? null)}</small></span>
+              <span><b>{r?.name}</b><small>{r?.no}번 {f3(r?.avg ?? null)}</small></span>
               <Pick aria-label={`${i + 1}번 수비`} value={s.pos} onChange={e => setPos(i, e.target.value as Position)}><option value="">수비</option>{POSITIONS.map(p => <option key={p}>{p}</option>)}</Pick>
-              <button aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}>↑</button><button aria-label="아래로" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>↓</button><button aria-label="빼기" onClick={() => drop(i)}>×</button>
+              <button aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}><Ic d="M8 13V3M4 7l4-4 4 4" /></button><button aria-label="아래로" disabled={i === slots.length - 1} onClick={() => move(i, 1)}><Ic d="M8 3v10M4 9l4 4 4-4" /></button><button aria-label="빼기" onClick={() => drop(i)}><Ic d="m4 4 8 8M12 4l-8 8" /></button>
             </> : null}</li>
           })}
             {dh && <li><i>투</i><span><b>투수</b></span><Pick aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{came.filter(r => !inOrder(r.key) || r.key === lu.pitcher).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</Pick></li>}
           </ol>
-          <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(' · ') : '9명 완료'}</p>
+          <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(', ') : '9명 완료'}</p>
         </Card>
         <div className="col">
           <Field slots={slots} pitcher={dh ? lu.pitcher : ''} name={k => by(k)?.name ?? ''} />
           <Card title={here.length ? '참석 선수' : '선수'} right={<span className="cnt">{rest.length}명</span>}>
-            <div className="pool">{rest.map(r => <button key={r.key} disabled={slots.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} · {f3(r.avg)}</small></button>)}</div>
+            <div className="pool">{rest.map(r => <button key={r.key} disabled={slots.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} {f3(r.avg)}</small></button>)}</div>
           </Card>
           <Card title="메모" cls="memo"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>
         </div>

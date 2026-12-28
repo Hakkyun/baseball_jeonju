@@ -17,7 +17,7 @@ export function Me({ tab, go }: { tab?: string; go: (h: string) => void }) {
     {t === '기록' ? <Player id={MY_KEY} go={go} bare /> : t === '일정' ? <Schedule go={go} /> : t === '일지' ? <Journal /> : t === '루틴' ? <Routine /> : <Drills />}</div>
 }
 
-/** 뛴 경기는 민트, 빠진 경기는 핑크, 남은 경기는 그대로 */
+/** 끝난 경기는 점수 아래에 출전과 불참을 적는다. */
 function Schedule({ go }: { go: (h: string) => void }) {
   const l = useLeague(), T = useTeam()
   const mine = l.games.filter(g => sideOf(g, MY_TEAM)).sort(cmpGame)
@@ -27,12 +27,12 @@ function Schedule({ go }: { go: (h: string) => void }) {
   return (
     <div>
       <p className="legend"><span className="in">출전 {n}</span><span className="out">불참 {d - n}</span><span>남음 {mine.length - d}</span></p>
-      <div className="months">{months.map(m => <Card key={m} title={`${+m.slice(5)}월`} flush><ul className="sch">{mine.filter(g => g.date.startsWith(m)).map(g => {
+      <div className="months">{months.map(m => <Card key={m} title={`${+m.slice(5)}월`}><ul className="sch">{mine.filter(g => g.date.startsWith(m)).map(g => {
         const s = sideOf(g, MY_TEAM)!, o = g[otherSide(s)], done = g.status === 'done'
         return <li key={g.seq} className={!done ? '' : played(g, MY_TEAM, ME) ? 'in' : 'out'}><button onClick={() => go(`game/${g.seq}`)}>
-          <span className="sd"><b>{md(g.date)}</b><small>{dayOf(g.date)} {g.time}</small></span><Badge team={T(o)} size={28} />
-          <span className="so"><b>{T(o).name}</b><small>{g.venue} · {s === 'home' ? '홈' : '원정'}</small></span>
-          <span className="sr">{done ? <><Res r={resultOf(g, MY_TEAM)!} /><b>{g.score[s]}:{g.score[otherSide(s)]}</b></> : g === next ? <b className="dday">D-{daysTo(l.today, g.date)}</b> : null}</span>
+          <span className="sd"><b>{md(g.date)}</b><small>{dayOf(g.date)} {g.time}</small></span><Badge team={T(o)} size={32} />
+          <span className="so"><b>{T(o).name}</b><small>{g.venue} {s === 'home' ? '홈' : '원정'}</small></span>
+          <span className="sr">{done ? <><b>{g.score[s]}:{g.score[otherSide(s)]}<Res r={resultOf(g, MY_TEAM)!} /></b><small>{played(g, MY_TEAM, ME) ? '출전' : '불참'}</small></> : g === next ? <b className="dday">{daysTo(l.today, g.date) ? `D-${daysTo(l.today, g.date)}` : '오늘'}</b> : null}</span>
         </button></li>
       })}</ul></Card>)}</div>
     </div>
@@ -72,9 +72,9 @@ function Journal() {
           ? [['승-패-세', `${p.w}-${p.l}-${p.sv}`], ['이닝', ip(p.outs)], ['방어율', f2(p.era), tone.era(p.era)], ['삼진', p.so], ['4사구(사구)', walks(p)], ['경기', p.g], ['피안타', p.h], ['상대타자', p.bf], ['투구수', p.np], ['실점(자책)', `${p.r}(${p.er})`]]
           : [['타율', f3(b.avg)], ['안타', b.h], ['타점', b.rbi], ['출루', f3(b.obp)], ['장타', f3(b.slg)], ['경기', b.g], ['타석', b.pa], ['4사구(사구)', walks(b)], ['삼진', b.so], ['도루', b.sb]]} /></Card>
         <div className="btns"><button className="pri" onClick={() => start(left[0]?.seq)}>일지 쓰기</button></div></div>
-      <Card title="경기일지" flush right={<span className="cnt">{all.length}경기</span>}><ul className="jr">{all.map(n => (
+      <Card title="경기일지" right={<span className="cnt">{all.length}경기</span>}><ul className="jr">{all.map(n => (
         <li key={n.id}><button aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? null : n.id)}>
-          <span className="jm"><b>{n.opponent || '상대'}</b><small>{md(n.date)} ({dayOf(n.date)}) · {n.pit ? pitLine(n.pit) : n.bat ? batLine(n.bat) : n.line}</small></span>{n.res && <Res r={n.res} />}<em>{n.score}</em></button>
+          <span className="jm"><b>{n.opponent || '상대'}</b><small>{md(n.date)} ({dayOf(n.date)}) {n.pit ? pitLine(n.pit) : n.bat ? batLine(n.bat) : n.line}</small></span>{n.res && <Res r={n.res} />}<em>{n.score}</em></button>
           {open === n.id && <div className="jd">
             {n.pit && <Cells items={pitCells(n.pit)} />}
             {n.bat && <><h3>{n.pit ? '타격' : n.bat.pos}</h3><Cells items={batCells(n.bat)} /></>}
@@ -105,7 +105,7 @@ function NoteForm({ d, set, games, pick, save, close }: { d: Note; set: (n: Note
   return (
     <Card title="일지 쓰기" right={games && <Pick aria-label="경기" value={d.seq ?? ''} onChange={e => pick(e.target.value ? +e.target.value : undefined)}>{games.map(([s, n]) => <option key={s} value={s}>{n}</option>)}<option value="">직접 적기</option></Pick>}>
       {d.seq
-        ? <p className="gline"><b>{d.opponent}</b>{d.res && <Res r={d.res} />}<b>{d.score}</b><span>{md(d.date)} ({dayOf(d.date)}){d.bat ? ' · ' + batLine(d.bat) : ''}</span></p>
+        ? <p className="gline"><b>{d.opponent}</b>{d.res && <Res r={d.res} />}<b>{d.score}</b><span>{md(d.date)} ({dayOf(d.date)}){d.bat ? ' ' + batLine(d.bat) : ''}</span></p>
         : <div className="fm">
           <label>날짜<input type="date" value={d.date} onChange={e => set({ ...d, date: e.target.value })} /></label>
           <label>상대<input value={d.opponent} onChange={e => set({ ...d, opponent: e.target.value })} /></label>

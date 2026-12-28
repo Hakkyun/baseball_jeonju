@@ -260,6 +260,7 @@ it('공지를 올리고 지운다', () => {
   fireEvent.change(screen.getByLabelText('공지'), { target: { value: '9시 집합' } })
   click('올리기')
   expect(screen.getByText('9시 집합')).toBeTruthy()
+  fireEvent.click(document.querySelector('.one')!)
   click('공지 삭제')
   expect(screen.queryByText('9시 집합')).toBeNull()
 })
@@ -314,7 +315,7 @@ it('홈의 팀 선두를 누르면 그 선수로 간다', () => {
   const first = document.querySelector('.lead button')!
   const name = first.querySelector('b')!.textContent!
   fireEvent.click(first)
-  expect(document.querySelector('.phead b')!.textContent).toBe(name)
+  expect(document.querySelector('.who h2')!.textContent).toBe(name)
 })
 
 it('월별 기록을 더하면 시즌 기록이 된다', () => {

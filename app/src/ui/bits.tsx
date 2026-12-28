@@ -11,18 +11,23 @@ export const dayOf = (d: string) => DAY[new Date(d + 'T00:00:00Z').getUTCDay()]
 export const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8)}`
 export const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
 
-export function Badge({ team, size = 28 }: { team: Team; size?: number }) {
-  return (
-    <svg className="bdg" width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={team.name}>
-      <path d="M16 2 29 6v11c0 7-5.500 11-13 13.500C8.500 28 3 24 3 17V6z" fill={team.color} />
-      <text x="16" y="20.500" textAnchor="middle" fontSize={team.short.length > 1 ? 11 : 13} fontWeight="800" fill={team.id === 'rs' ? '#0F3A2D' : '#fff'}>{team.short}</text>
-    </svg>
-  )
+const shade = (c: string) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.82).toString(16).padStart(2, '0')).join('')
+const OUT = 'M16 1.500 29 5.200v11.600c0 7-5.400 11.200-13 13.900C8.400 28 3 23.800 3 16.800V5.200z', HALF = 'M16 1.500 29 5.200v11.600c0 7-5.400 11.200-13 13.900z', RIM = 'M16 4.100 26.700 7.100v9.700c0 5.500-4.200 9-10.700 11.400C9.500 25.800 5.300 22.300 5.300 16.800V7.100z'
+function Arms({ size, fill, half, fg, text }: { size: number; fill: string; half: string; fg: string; text: string }) {
+  const two = text.length > 1
+  return <svg className="bdg" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><path d={OUT} fill={fill} /><path d={HALF} fill={half} /><path d={RIM} fill="none" stroke={fg} strokeOpacity=".5" strokeWidth=".9" /><text x="16" y={two ? 19.800 : 20.600} textAnchor="middle" fontSize={two ? 10.500 : 13} fontWeight="700" fill={fg}>{text}</text></svg>
 }
+/** 팀 방패. 오른쪽 반을 어둡게 하고 안쪽에 가는 테를 둔다. 색 바탕 위의 우리 방패는 light */
+export const Badge = ({ team, size = 40, light }: { team: Team; size?: number; light?: boolean }) => <Arms size={size} text={team.short} fill={light ? '#ffffff' : team.color} half={light ? '#E3EFEA' : shade(team.color)} fg={team.id === 'rs' ? '#0F3A2D' : '#ffffff'} />
+/** 색 바탕 위에 놓는 등번호 방패 */
+export const Shield = ({ text }: { text: string }) => <Arms size={64} text={text} fill="#ffffff" half="#EEF1EF" fg="#1F2421" />
 
-/** 색 머리말 위에 놓는 흰 방패 */
-export const Shield = ({ text }: { text: string }) => (
-  <svg className="bdg" width="52" height="52" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 6v11c0 7-5.500 11-13 13.500C8.500 28 3 24 3 17V6z" fill="#fff" /><text x="16" y="20.500" textAnchor="middle" fontSize="12" fontWeight="800" fill="#2A2320">{text}</text></svg>
+export const Chev = ({ to = 'right' }: { to?: 'right' | 'down' | 'up' }) => <svg className="chev" viewBox="0 0 12 12" aria-hidden="true"><path d={to === 'right' ? 'M4.500 2.500 8 6l-3.500 3.500' : to === 'down' ? 'M2.500 4.500 6 8l3.500-3.500' : 'M2.500 7.500 6 4l3.500 3.500'} fill="none" stroke="currentColor" strokeWidth="1.500" strokeLinecap="round" strokeLinejoin="round" /></svg>
+export const More = ({ children = '전체', onClick }: { children?: string; onClick: () => void }) => <button className="more" onClick={onClick}>{children}<Chev /></button>
+
+/** 목록 줄은 이 모양 하나: 앞 그림, 제목과 덧말, 오른쪽 값 */
+export const Row = ({ lead, title, sub, value, note, onClick, cls = '' }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; value?: ReactNode; note?: ReactNode; onClick?: () => void; cls?: string }) => (
+  <li className={cls}><button className="row" onClick={onClick}>{lead}<span className="tx"><b>{title}</b>{sub && <small>{sub}</small>}</span>{value !== undefined && <span className="v"><b>{value}</b>{note && <small>{note}</small>}</span>}</button></li>
 )
 
 export const Res = ({ r }: { r: Result }) => <span className={'res ' + (r === '승' ? 'w' : r === '패' ? 'l' : 'd')}>{r}</span>
@@ -38,7 +43,7 @@ export const Card = ({ title, right, children, flush, cls }: { title?: string; r
 
 /** 글자와 화살표 자리를 브라우저에 맡기지 않는다. */
 export const Pick = ({ className = '', ...p }: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <span className={'pick ' + className}><select {...p} /><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.500 4.500 6 8l3.500-3.500" fill="none" stroke="#766D62" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+  <span className={'pick ' + className}><select {...p} /><Chev to="down" /></span>
 )
 
 /** 옆으로 더 있으면 오른쪽 끝을 흐리고 화살표를 보인다. 끝까지 밀면 사라진다. */
@@ -58,13 +63,13 @@ export function Scroll({ children }: { children: ReactNode }) {
   return (
     <div className={'slide' + (more ? ' more-right' : '')}>
       <div className="scroll" ref={box}>{children}</div>
-      <button className="next-col" tabIndex={-1} aria-hidden="true" onClick={() => box.current?.scrollBy({ left: 138, behavior: 'smooth' })}><svg viewBox="0 0 12 12"><path d="M4.500 2.500 8 6l-3.500 3.500" fill="none" stroke="#0B7A58" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+      <button className="next-col" tabIndex={-1} aria-hidden="true" onClick={() => box.current?.scrollBy({ left: 138, behavior: 'smooth' })}><Chev /></button>
     </div>
   )
 }
 
 export function Kpis({ items }: { items: [label: string, value: string, tone?: string][] }) {
-  return <div className="kpis">{items.map(([l, v, t]) => <div key={l}><b className={t}>{v}</b><span>{l}</span></div>)}</div>
+  return <div className="kpis">{items.map(([l, v, t]) => <div key={l}><span>{l}</span><b className={t}>{v}</b></div>)}</div>
 }
 
 export interface Col<R> { id: string; label: string; fixed?: boolean; w?: number; val: (r: R) => number | null; show: (r: R) => ReactNode; /** 낮을수록 좋은 비율 */ low?: boolean; rate?: boolean; /** 등수를 매기지 않는 합계 */ plain?: boolean }
@@ -93,15 +98,15 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
   const best = by && col && !col.plain && by.dir === (col.low ? 1 : -1)
   const ranks: number[] = []
   if (col) sorted.forEach((r, i) => ranks.push(i && col.val(r) === col.val(sorted[i - 1]) ? ranks[i - 1] : i + 1))
-  let left = rank ? 118 : 96
-  const stick = cols.map(c => { if (!c.fixed) return undefined; const l = left; left += c.w ?? 46; return l })
+  let left = rank ? 128 : 104
+  const stick = cols.map(c => { if (!c.fixed) return undefined; const l = left; left += c.w ?? 48; return l })
   const lastFixed = cols.map(c => !!c.fixed).lastIndexOf(true)
   return (
     <Scroll>
       <table className="st">
         <thead><tr>
           {rank && <th className="rk stick" style={{ left: 0 }} />}
-          <th className="nm stick" style={{ left: rank ? 30 : 0 }}>{head}</th>
+          <th className="nm stick" style={{ left: rank ? 36 : 0 }}>{head}</th>
           {cols.map((c, i) => (
             <th key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i], width: c.w, minWidth: c.w, maxWidth: c.w } : undefined} aria-sort={by?.id === c.id ? (by.dir < 0 ? 'descending' : 'ascending') : undefined}>
               <button onClick={() => click(c)}>{c.label}<i>{by?.id === c.id ? (by.dir < 0 ? '▾' : '▴') : ''}</i></button>
@@ -113,7 +118,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
           return (
             <tr key={rowKey(r)} className={(me?.(r) ? 'me ' : '') + (onRow ? 'go' : '')} onClick={onRow && (() => onRow(r))}>
               {rank && <td className="rk stick" style={{ left: 0 }}><span className={best && counted && col!.val(r) !== null && ranks[n] <= 3 ? 'm m' + ranks[n] : ''}>{!best || !counted ? '' : ranks[n]}</span></td>}
-              <td className="nm stick" style={{ left: rank ? 30 : 0 }}>{onRow ? <button onClick={e => { e.stopPropagation(); onRow(r) }}>{name(r)}</button> : name(r)}</td>
+              <td className="nm stick" style={{ left: rank ? 36 : 0 }}>{onRow ? <button onClick={e => { e.stopPropagation(); onRow(r) }}>{name(r)}</button> : name(r)}</td>
               {cols.map((c, i) => <td key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i] } : undefined}>{c.show(r)}</td>)}
             </tr>
           )
@@ -123,21 +128,21 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
   )
 }
 
+export const when = (g: Game) => `${md(g.date)} (${dayOf(g.date)}) ${g.time}`
+/** 한 팀의 경기는 상대를 앞에, 리그 전체는 두 팀을 마주 놓는다. */
 export function GameRow({ g, team, go }: { g: Game; team?: string; go: (h: string) => void }) {
-  const T = useTeam()
-  const left = team && sideOf(g, team) ? sideOf(g, team)! : 'away'
-  const right = otherSide(left)
-  const r = team ? resultOf(g, team) : null
-  const done = g.status === 'done'
-  const cls = (s: 'home' | 'away') => 'sc' + (done && g.score[s] < g.score[otherSide(s)] ? ' lose' : '')
+  const T = useTeam(), done = g.status === 'done', open = () => go(`game/${g.seq}`)
+  const us = team ? sideOf(g, team) : null
+  if (us) {
+    const o = T(g[otherSide(us)]), r = resultOf(g, team!)
+    return <Row cls="grow" lead={<Badge team={o} />} title={o.name} sub={`${when(g)} ${g.venue}`} value={done ? <>{g.score[us]}:{g.score[otherSide(us)]}{r && <Res r={r} />}</> : <span className="soon">예정</span>} onClick={open} />
+  }
+  const lose = (s: 'home' | 'away') => (done && g.score[s] < g.score[otherSide(s)] ? 'lose' : '')
   return (
-    <button className="grow" onClick={() => go(`game/${g.seq}`)}>
-      <span className="gt"><span>{md(g.date)} ({dayOf(g.date)}) {g.time} · {g.venue}</span>{r ? <Res r={r} /> : <em>{done ? '' : '예정'}</em>}</span>
-      <span className="gm">
-        <span className="tm"><Badge team={T(g[left])} /><b>{T(g[left]).name}</b></span>
-        {done ? <span className="pt"><i className={cls(left)}>{g.score[left]}</i><u>:</u><i className={cls(right)}>{g.score[right]}</i></span> : <span className="pt"><u>vs</u></span>}
-        <span className="tm r"><b>{T(g[right]).name}</b><Badge team={T(g[right])} /></span>
-      </span>
-    </button>
+    <li className="grow"><button className="duel" onClick={open}>
+      <span className="tm r"><b>{T(g.away).name}</b><Badge team={T(g.away)} size={28} /></span>
+      <span className="mid">{done ? <b><i className={lose('away')}>{g.score.away}</i>:<i className={lose('home')}>{g.score.home}</i></b> : <b>{g.time}</b>}<small>{done ? g.time + ' ' : ''}{g.venue}</small></span>
+      <span className="tm"><Badge team={T(g.home)} size={28} /><b>{T(g.home).name}</b></span>
+    </button></li>
   )
 }

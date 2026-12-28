@@ -1,7 +1,7 @@
 // dist를 파일 하나로 묶는다 (눌러 보기용)
 import { readFileSync, writeFileSync } from 'node:fs'
 let h = readFileSync('dist/index.html', 'utf8')
-h = h.replace(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"[^>]*>/g, (_, f) => `<style>${readFileSync('dist/' + f, 'utf8')}</style>`)
+h = h.replace(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"[^>]*>/g, (_, f) => `<style>${readFileSync('dist/' + f, 'utf8').replace(/url\(\.\/([\w-]+\.woff2)\)/g, (_, w) => `url(data:font/woff2;base64,${readFileSync('dist/assets/' + w, 'base64')})`)}</style>`)
 const js = []
 h = h.replace(/<script type="module"[^>]*src="\.\/([^"]+)"[^>]*><\/script>/g, (_, f) => { js.push(readFileSync('dist/' + f, 'utf8').replace(/<\/script/g, '<\\/script')); return '' })
 h = h.replace(/<link rel="(manifest|icon)"[^>]*>/g, '')
