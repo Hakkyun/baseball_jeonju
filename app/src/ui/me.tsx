@@ -119,7 +119,7 @@ function NoteForm({ d, set, games, pick, save, close }: { d: Note; set: (n: Note
       </div>}
       {d.review.length > 0 && <fieldset><legend>지난 피드백 확인</legend>{d.review.map((r, i) => {
         const put = (x: Partial<typeof r>) => set({ ...d, review: d.review.map((y, n) => (n === i ? { ...y, ...x } : y)) })
-        return <div className="hw" key={i}><span>{r.topic}</span><div className="seg">{(['O', 'T', 'X'] as Mark[]).map(m => <button key={m} aria-label={SAY[m]} aria-pressed={r.status === m} className={r.status === m ? 'on ' + m : ''} onClick={() => put({ status: r.status === m ? '' : m })}>{SIGN[m]}</button>)}</div><input aria-label="내용" value={r.eval} onChange={e => put({ eval: e.target.value })} /></div>
+        return <div className="hw" key={i}><span>{r.topic}</span><div className="seg">{(['O', 'T', 'X'] as Mark[]).map(m => <button key={m} aria-label={SAY[m]} aria-pressed={r.status === m} className={r.status === m ? 'on ' + m : ''} onClick={() => put({ status: r.status === m ? '' : m })}>{SIGN[m]}</button>)}</div><input aria-label="내용" placeholder="내용" value={r.eval} onChange={e => put({ eval: e.target.value })} /></div>
       })}</fieldset>}
       <div className="fm one">
         <label>잘된 점<textarea rows={3} value={d.good.join('\n')} onChange={e => set({ ...d, good: lines(e.target.value) })} /></label>

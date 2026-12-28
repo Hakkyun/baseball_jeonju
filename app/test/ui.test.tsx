@@ -330,7 +330,7 @@ it('PC의 경기별 표는 폰의 경기별 줄과 같은 경기를 보인다', 
   const rows = [...document.querySelectorAll('.log tbody tr')]
   expect(rows).toHaveLength(document.querySelectorAll('.plog li').length)
   // 아웃 128개, 자책 25점
-  expect(rows.reduce((a, r) => a + +r.children[5].textContent!, 0)).toBe(25)
+  expect(rows.reduce((a, r) => a + +r.children[6].textContent!, 0)).toBe(25)
 })
 
 it('안 끝난 경기의 제목은 경기이고 저장한 라인업이 수비 배치에도 나온다', () => {

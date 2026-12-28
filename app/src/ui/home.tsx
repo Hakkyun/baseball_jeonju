@@ -57,6 +57,7 @@ export function Home({ go }: { go: Go }) {
       ['탈삼진', top(pits, r => r.so, r => String(r.so))],
     ] as const
   }, [l, bats, pits])
+  if (!my) return <Card><p className="empty">팀 기록 없음</p></Card>
   const long = (n: string) => ([...n].reduce((a, c) => a + (c > '\u1100' ? 2 : 1), 0) > 18 ? 'long' : '')
   const side = (id: string, light?: boolean) => { const s = table.find(x => x.team === id)!; return <div><Badge team={T(id)} size={60} light={light} /><b className={long(T(id).name)} title={T(id).name}>{T(id).name}</b><span>{s.g ? `${s.rank}위` : '경기 전'}</span></div> }
   return (

@@ -8,7 +8,7 @@ import { useStored } from './store'
 const Ic = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const STEP = ['참석', '타순', '오더지'] as const
 
-const SPOT: [Position, number, number][] = [['좌익', 84, 62], ['중견', 220, 36], ['우익', 356, 62], ['유격', 158, 112], ['2루', 282, 112], ['3루', 84, 168], ['1루', 356, 168], ['투수', 220, 172], ['포수', 220, 254]]
+const SPOT: [Position, number, number][] = [['좌익', 84, 62], ['중견', 220, 36], ['우익', 356, 62], ['유격', 158, 112], ['2루', 282, 112], ['3루', 106, 172], ['1루', 334, 172], ['투수', 220, 172], ['포수', 220, 254]]
 
 /** 어느 자리가 비었는지 한눈에 보는 수비 배치. PC에서만 보인다. */
 export function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: string; name: (key: string) => string }) {
@@ -23,8 +23,8 @@ export function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: st
           return (
             <g key={pos} transform={`translate(${x} ${y})`} textAnchor="middle">
               <rect x="-34" y="-19" width="68" height="38" rx="10" fill="#fff" stroke={who ? '#C3CAC6' : '#AEB6B1'} strokeDasharray={who ? undefined : '3 3'} />
-              <text y="-4" fontSize="10.500" fill="#646B67">{pos}</text>
-              <text y="12" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{who || '-'}</text>
+              <text y="-5" fontSize="12" fill="#646B67">{pos}</text>
+              <text y="11" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{who || '-'}</text>
             </g>
           )
         })}
@@ -121,7 +121,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
         </Card>
         <div className="col">
           <Field slots={slots} pitcher={dh ? lu.pitcher : ''} name={k => by(k)?.name ?? ''} />
-          <Card title={here.length ? '참석 선수' : '선수'} right={<span className="cnt">{rest.length}명</span>}>
+          <Card title={here.length ? '남은 선수' : '선수'} right={<span className="cnt">{rest.length}명</span>}>
             <div className="pool">{rest.map(r => <button key={r.key} disabled={slots.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} {f3(r.avg)}</small></button>)}</div>
           </Card>
           <Card title="메모" cls="memo"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react'
 import type { Game, League, Team } from '../core/types'
 import { otherSide, resultOf, sideOf, type Result } from '../core/stats'
 
@@ -109,7 +109,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
           {rank && <th className="rk stick" style={{ left: 0 }} />}
           <th className="nm stick" style={{ left: 'var(--rk)' }}>{head}</th>
           {cols.map((c, i) => (
-            <th key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i], width: c.w, minWidth: c.w, maxWidth: c.w } : undefined} aria-sort={by?.id === c.id ? (by.dir < 0 ? 'descending' : 'ascending') : undefined}>
+            <th key={c.id} className={(c.fixed ? 'stick num ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { '--l': stick[i], width: c.w, minWidth: c.w, maxWidth: c.w } as CSSProperties : undefined} aria-sort={by?.id === c.id ? (by.dir < 0 ? 'descending' : 'ascending') : undefined}>
               <button onClick={() => click(c)}>{c.label}<i>{by?.id === c.id ? (by.dir < 0 ? '▾' : '▴') : ''}</i></button>
             </th>
           ))}
@@ -120,7 +120,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
             <tr key={rowKey(r)} className={(me?.(r) ? 'me ' : '') + (onRow ? 'go' : '')} onClick={onRow && (() => onRow(r))}>
               {rank && <td className="rk stick" style={{ left: 0 }}><span className={best && counted && col!.val(r) !== null && ranks[n] <= 3 ? 'm m' + ranks[n] : ''}>{!best || !counted ? '' : ranks[n]}</span></td>}
               <td className="nm stick" style={{ left: 'var(--rk)' }}>{onRow ? <button onClick={e => { e.stopPropagation(); onRow(r) }}>{name(r)}</button> : name(r)}</td>
-              {cols.map((c, i) => <td key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i] } : undefined}>{c.show(r)}</td>)}
+              {cols.map((c, i) => <td key={c.id} className={(c.fixed ? 'stick num ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { '--l': stick[i] } as CSSProperties : undefined}>{c.show(r)}</td>)}
             </tr>
           )
         })}</tbody>
