@@ -74,7 +74,7 @@ export function App({ league, start }: { league?: League; start?: string }) {
   return (
     <LeagueCtx.Provider value={data}>
       <div className="app">
-        <aside><b className="brand">{ours && <Badge team={ours} size={32} />}Rising Star</b>{nav('side')}</aside>
+        <aside><b className="brand">{ours && <Badge team={ours} size={32} light />}Rising Star</b>{nav('side')}</aside>
         <div className="main">
           <header className={'top' + (tint ? ' tint' : '') + (root === '' ? ' first' : '')} style={tint ? { '--hb': tint, '--hf': tint === '#35CE9C' ? '#0F3A2D' : '#fff' } as CSSProperties : undefined}>{sub && <button aria-label="뒤로" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}<h1>{path[0] === 'game' && data.games.some(g => g.seq === +path[1] && g.status !== 'done') ? '경기' : TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && !['기록', '일정'].includes(path[1])) ? ', 예시 기록' : ''}</span></header>
           <main><Screen path={path} go={go} /></main>

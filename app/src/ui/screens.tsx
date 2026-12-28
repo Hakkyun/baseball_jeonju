@@ -82,7 +82,7 @@ export function Player({ id = '', kind, go, bare }: { id?: string; kind?: string
   const who = b ?? p
   if (!who) return <Card><p className="empty">기록 없음</p></Card>
   const hero = !bare && (
-    <section className="hero who" style={{ background: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}>
+    <section className="hero who" style={{ backgroundColor: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}>
       <Shield text={who.no || '-'} /><div><h2>{who.name}</h2><span>{b?.pos ?? '투수'}{both && b.pos !== '투수' ? ', 투수' : ''}</span><button onClick={() => go(team === MY_TEAM ? 'squad' : `scout/${team}`)}>{T(team).name} {st?.g ? `${st.rank}위` : ''}</button></div>
       {st && st.form.length > 0 && <div className="pform"><span>팀 최근 5경기</span><Form form={st.form} /></div>}
     </section>
@@ -93,11 +93,11 @@ export function Player({ id = '', kind, go, bare }: { id?: string; kind?: string
       <div><Card flush>
         {both && <Tabs items={['타격', '투구'] as const} value={t} onChange={setT} />}
         {t === '타격' && b && <>
-          <Kpis items={[['타율', f3(b.avg)], ['안타', String(b.h)], ['타점', String(b.rbi)], ['출루', f3(b.obp)]]} />
+          <Kpis items={[['타율', f3(b.avg), 'bat'], ['안타', String(b.h)], ['타점', String(b.rbi)], ['출루', f3(b.obp)]]} />
           <dl className="sum">{([['경기', b.g], ['타석', b.pa], ['타수', b.ab], ['득점', b.r], ['도루', b.sb], ['2루타', b.d], ['3루타', b.t], ['홈런', b.hr], ['4사구', b.bb + b.hbp], ['삼진', b.so], ['장타', f3(b.slg)], ['OPS', f3(b.ops)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </>}
         {t === '투구' && p && <>
-          <Kpis items={[['방어율', f2(p.era)], ['이닝', ip(p.outs)], ['삼진', String(p.so)], ['WHIP', f2(p.whip)]]} />
+          <Kpis items={[['방어율', f2(p.era), 'pit'], ['이닝', ip(p.outs)], ['삼진', String(p.so)], ['WHIP', f2(p.whip)]]} />
           <dl className="sum">{([['경기', p.g], ['선발', p.gs], ['승', p.w], ['패', p.l], ['세', p.sv], ['투구수', p.np], ['피안타', p.h], ['피홈런', p.hr], ['4사구', p.bb], ['실점', p.r], ['자책', p.er], ['피안타율', f3(p.oavg)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </>}
       </Card>
@@ -260,7 +260,7 @@ export function Scout({ team, go }: { team: string; go: Go }) {
   const rows = ([['득점', 'r'], ['도루', 'sb'], ['홈런', 'hr'], ['4사구', 'bb'], ['삼진', 'so']] as const).map(([n, key]) => [n, t.perGame[key], avg(key)] as const)
   return (
     <div>
-      <section className="hero who" style={{ background: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}><Shield text={T(team).short} /><div><h2>{T(team).name}</h2><span>{st.g ? `${st.rank}위, 승점 ${st.pts}` : '경기 전'}</span><span>{st.w}승 {st.l}패 {st.d}무</span></div>{st.form.length > 0 && <div className="pform"><span>최근 5경기</span><Form form={st.form} /></div>}</section>
+      <section className="hero who" style={{ backgroundColor: T(team).color, color: team === MY_TEAM ? '#0F3A2D' : '#fff' }}><Shield text={T(team).short} /><div><h2>{T(team).name}</h2><span>{st.g ? `${st.rank}위, 승점 ${st.pts}` : '경기 전'}</span><span>{st.w}승 {st.l}패 {st.d}무</span></div>{st.form.length > 0 && <div className="pform"><span>최근 5경기</span><Form form={st.form} /></div>}</section>
       <div className="grid three">
         <Card title="조심할 타자"><ol className="thr">{t.bats.slice(0, 4).map(b => <Row key={b.key} lead={<i className="no">{b.no}</i>} title={b.name} sub={`${b.pos} ${b.h}안타 ${b.hr}홈런 ${b.sb}도루`} value={f3(b.ops)} note="OPS" onClick={() => go('player/' + encodeURIComponent(b.key))} />)}</ol></Card>
         <Card title="나올 투수"><ol className="thr">{t.pits.slice(0, 4).map(p => <Row key={p.key} lead={<i className="no">{p.no}</i>} title={p.name} sub={`${ip(p.outs)}이닝, ${p.so}삼진, 4사구 ${p.bb}`} value={f2(p.era)} note="방어율" onClick={() => go('player/' + encodeURIComponent(p.key) + '/투구')} />)}</ol></Card>

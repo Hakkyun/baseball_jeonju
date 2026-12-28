@@ -15,9 +15,9 @@ export function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: st
   return (
     <section className="card field" aria-label="수비 배치">
       <svg viewBox="0 0 440 292" role="img" aria-label="수비 배치">
-        <path fill="#CDEFE1" d="M220 288 10 104C96 -20 344 -20 430 104z" />
-        <path fill="#F0E2CB" d="M220 288 108 180C132 92 308 92 332 180z" />
-        <path fill="#CDEFE1" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
+        <path fill="#7FDDBC" d="M220 288 10 104C96 -20 344 -20 430 104z" />
+        <path fill="#EDC48F" d="M220 288 108 180C132 92 308 92 332 180z" />
+        <path fill="#7FDDBC" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
         {SPOT.map(([pos, x, y]) => {
           const who = name(slots.find(s => s.pos === pos)?.key ?? (pos === '투수' ? pitcher : ''))
           return (
