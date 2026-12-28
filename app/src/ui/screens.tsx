@@ -186,7 +186,7 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
   const isMe = (s: Side) => (r: { name: string; no: string }) => playerKey(g[s], r) === MY_KEY
   return (
     <div>
-      <div className={done ? 'duet' : ''}><section className="hero box">
+      <div className={done ? 'duet' : 'over'}><section className="hero box">
         <h2>{done ? '경기완료' : g.status === 'playing' ? '경기중' : '경기전'}</h2>
         <div className="vsr">{sides.map((s, i) => <Fragment key={s}>{i === 1 && <strong>{done ? <><i className={dim(sides[0])}>{g.score[sides[0]]}</i>:<i className={dim(sides[1])}>{g.score[sides[1]]}</i></> : g.time}</strong>}<div><Badge team={T(g[s])} size={60} light={g[s] === MY_TEAM} /><b title={T(g[s]).name}>{T(g[s]).name}</b><span>{s === 'home' ? '홈' : '원정'}</span></div></Fragment>)}</div>
         <p><b>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 {dayOf(g.date)}요일{done ? ' ' + g.time : ''}</b><span>{g.venue}</span></p>
