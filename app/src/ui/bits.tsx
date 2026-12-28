@@ -98,15 +98,16 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
   const best = by && col && !col.plain && by.dir === (col.low ? 1 : -1)
   const ranks: number[] = []
   if (col) sorted.forEach((r, i) => ranks.push(i && col.val(r) === col.val(sorted[i - 1]) ? ranks[i - 1] : i + 1))
-  let left = rank ? 128 : 104
-  const stick = cols.map(c => { if (!c.fixed) return undefined; const l = left; left += c.w ?? 48; return l })
+  // 등수와 이름 열의 폭은 app.css의 --rk, --nm 한 곳에서 정한다
+  let left = 0
+  const stick = cols.map(c => { if (!c.fixed) return undefined; const l = `calc(var(--rk) + var(--nm) + ${left}px)`; left += c.w ?? 48; return l })
   const lastFixed = cols.map(c => !!c.fixed).lastIndexOf(true)
   return (
     <Scroll>
-      <table className="st">
+      <table className={'st' + (rank ? '' : ' nr')}>
         <thead><tr>
           {rank && <th className="rk stick" style={{ left: 0 }} />}
-          <th className="nm stick" style={{ left: rank ? 36 : 0 }}>{head}</th>
+          <th className="nm stick" style={{ left: 'var(--rk)' }}>{head}</th>
           {cols.map((c, i) => (
             <th key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i], width: c.w, minWidth: c.w, maxWidth: c.w } : undefined} aria-sort={by?.id === c.id ? (by.dir < 0 ? 'descending' : 'ascending') : undefined}>
               <button onClick={() => click(c)}>{c.label}<i>{by?.id === c.id ? (by.dir < 0 ? '▾' : '▴') : ''}</i></button>
@@ -118,7 +119,7 @@ export function StatTable<R>({ rows, cols, rowKey, name, me, onRow, sort, qualif
           return (
             <tr key={rowKey(r)} className={(me?.(r) ? 'me ' : '') + (onRow ? 'go' : '')} onClick={onRow && (() => onRow(r))}>
               {rank && <td className="rk stick" style={{ left: 0 }}><span className={best && counted && col!.val(r) !== null && ranks[n] <= 3 ? 'm m' + ranks[n] : ''}>{!best || !counted ? '' : ranks[n]}</span></td>}
-              <td className="nm stick" style={{ left: rank ? 36 : 0 }}>{onRow ? <button onClick={e => { e.stopPropagation(); onRow(r) }}>{name(r)}</button> : name(r)}</td>
+              <td className="nm stick" style={{ left: 'var(--rk)' }}>{onRow ? <button onClick={e => { e.stopPropagation(); onRow(r) }}>{name(r)}</button> : name(r)}</td>
               {cols.map((c, i) => <td key={c.id} className={(c.fixed ? 'stick ' : '') + (i === lastFixed ? 'edge ' : '') + (by?.id === c.id ? 'sorted' : '')} style={c.fixed ? { left: stick[i] } : undefined}>{c.show(r)}</td>)}
             </tr>
           )

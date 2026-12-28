@@ -324,3 +324,26 @@ it('월별 기록을 더하면 시즌 기록이 된다', () => {
   const sum = (i: number) => rows.reduce((a, r) => a + r[i], 0)
   expect([sum(0), sum(1), sum(2)]).toEqual([14, 32, 11])
 })
+
+it('PC의 경기별 표는 폰의 경기별 줄과 같은 경기를 보인다', () => {
+  render(<App start={'player/' + encodeURIComponent('rs|변학균|41') + '/투구'} />)
+  const rows = [...document.querySelectorAll('.log tbody tr')]
+  expect(rows).toHaveLength(document.querySelectorAll('.plog li').length)
+  // 아웃 128개, 자책 25점
+  expect(rows.reduce((a, r) => a + +r.children[5].textContent!, 0)).toBe(25)
+})
+
+it('안 끝난 경기의 제목은 경기이고 저장한 라인업이 수비 배치에도 나온다', () => {
+  render(<App start="lineup" />)
+  fireEvent.click(document.querySelector('.pool button')!)
+  const nm = document.querySelector('.lu b')!.textContent!, seq = (screen.getByLabelText('경기') as HTMLSelectElement).value
+  cleanup()
+  render(<App start={`game/${seq}`} />)
+  expect(h1()).toBe('경기')
+  expect(document.querySelector('.saved .field')!.textContent).toContain(nm)
+})
+it('우리 팀이 없거나 주소가 덜 적혀도 멈추지 않는다', () => {
+  for (const h of ['player', 'game', 'scout']) { render(<App start={h} />); cleanup() }
+  render(<App league={{ ...l, teams: l.teams.filter(t => t.id !== MY_TEAM) }} start="squad" />)
+  expect(h1()).toBe('선수단')
+})

@@ -24,15 +24,15 @@ function Weekly({ head }: { head: ReactNode }) {
   const [open, setOpen] = useState<string | null>(null)
   const r = routine[day]
   return (
-    <Card flush>{head}
+    <Card flush cls="weekly">{head}
       <div className="week" role="tablist">{WEEK.map(d => <button key={d} role="tab" aria-selected={d === day} className={d === day ? 'on' : ''} onClick={() => { setDay(d); setOpen(null) }}>{d}<i>{d === today ? '오늘' : ''}</i></button>)}</div>
-      <p className="rnote"><b>{day}요일</b>{r.note}</p>
+      <div className="dayr"><p className="rnote"><b>{day}요일</b>{r.note}</p>
       <ul className="rt">{r.items.map(i => (
         <li key={i.name}><div className="rh">
           {day === today && <input type="checkbox" aria-label={i.name} checked={done.includes(i.name)} onChange={() => flip(i.name)} />}
           <button aria-expanded={open === i.name} onClick={() => setOpen(open === i.name ? null : i.name)}><b>{i.name}</b><span>{i.sets}</span><Chev to={open === i.name ? 'up' : 'down'} /></button></div>
           {open === i.name && <ul>{i.points.map((p, n) => <li key={n}>{p}</li>)}</ul>}</li>
-      ))}</ul>
+      ))}</ul></div>
     </Card>
   )
 }
@@ -70,7 +70,7 @@ const KIND = ['주간', '정규 50분', '약식 30분'] as const
 export function Routine() {
   const [k, setK] = useTab<(typeof KIND)[number]>('routine', '주간')
   const head = <Tabs items={KIND} value={k} onChange={setK} />
-  return <div className={k === '주간' ? 'narrow' : 'warm'}>{k === '주간' ? <Weekly head={head} /> : <Warm key={k} head={head} kind={k === '정규 50분' ? 'full' : 'short'} />}</div>
+  return <div className={k === '주간' ? '' : 'warm'}>{k === '주간' ? <Weekly head={head} /> : <Warm key={k} head={head} kind={k === '정규 50분' ? 'full' : 'short'} />}</div>
 }
 
 /** 타격 기본기. 증상을 누르면 그 자리에서 동작이 펼쳐진다. */

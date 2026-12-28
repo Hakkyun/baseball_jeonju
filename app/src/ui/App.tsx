@@ -66,6 +66,7 @@ export function App({ league, start }: { league?: League; start?: string }) {
   const path = parse(cur)
   const root = path[0] in PARENT ? PARENT[path[0]] : path[0]
   const sub = path[0] in PARENT
+  const ours = data.teams.find(t => t.id === MY_TEAM)
   // 머리 그림이 있는 화면은 폰에서 머리줄도 같은 색으로 잇는다
   const has = (id: string) => data.teams.find(t => t.id === id)
   const tint = !(path[0] in TITLE) || path[0] === '' ? '#35CE9C' : path[0] === 'game' && data.games.some(g => g.seq === +path[1]) ? '#35CE9C' : path[0] === 'scout' ? has(path[1])?.color : path[0] === 'player' ? has(path[1]?.split('|')[0])?.color : undefined
@@ -73,9 +74,9 @@ export function App({ league, start }: { league?: League; start?: string }) {
   return (
     <LeagueCtx.Provider value={data}>
       <div className="app">
-        <aside><b className="brand"><Badge team={data.teams.find(t => t.id === MY_TEAM)!} size={32} />Rising Star</b>{nav('side')}</aside>
+        <aside><b className="brand">{ours && <Badge team={ours} size={32} />}Rising Star</b>{nav('side')}</aside>
         <div className="main">
-          <header className={'top' + (tint ? ' tint' : '') + (root === '' ? ' first' : '')} style={tint ? { '--hb': tint, '--hf': tint === '#35CE9C' ? '#0F3A2D' : '#fff' } as CSSProperties : undefined}>{sub && <button aria-label="뒤로" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}<h1>{TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && !['기록', '일정'].includes(path[1])) ? ', 예시 기록' : ''}</span></header>
+          <header className={'top' + (tint ? ' tint' : '') + (root === '' ? ' first' : '')} style={tint ? { '--hb': tint, '--hf': tint === '#35CE9C' ? '#0F3A2D' : '#fff' } as CSSProperties : undefined}>{sub && <button aria-label="뒤로" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}<h1>{path[0] === 'game' && data.games.some(g => g.seq === +path[1] && g.status !== 'done') ? '경기' : TITLE[path[0]] ?? 'Rising Star'}</h1><span>{data.season} {data.name}{data.sample && !(path[0] === 'me' && path[1] && !['기록', '일정'].includes(path[1])) ? ', 예시 기록' : ''}</span></header>
           <main><Screen path={path} go={go} /></main>
         </div>
         {nav('bottom')}

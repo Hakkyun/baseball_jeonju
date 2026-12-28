@@ -49,7 +49,7 @@ export function Home({ go }: { go: Go }) {
   const lead = useMemo(() => {
     const n = doneGames(l).filter(g => sideOf(g, MY_TEAM)).length
     const top = <R extends { key: string; name: string }>(rows: R[], val: (r: R) => number | null, show: (r: R) => string, dir = -1) =>
-      rows.filter(r => val(r) !== null).sort((a, b) => (val(a)! - val(b)!) * dir).slice(0, 3).map(r => [r.key, r.name, show(r)] as const)
+      rows.filter(r => val(r) !== null).sort((a, b) => (val(a)! - val(b)!) * dir).slice(0, 5).map(r => [r.key, r.name, show(r)] as const)
     return [
       ['타율', top(bats.filter(r => r.pa >= n * 1.5), r => r.avg, r => f3(r.avg))],
       ['타점', top(bats, r => r.rbi, r => String(r.rbi))],
@@ -58,7 +58,7 @@ export function Home({ go }: { go: Go }) {
     ] as const
   }, [l, bats, pits])
   const long = (n: string) => ([...n].reduce((a, c) => a + (c > '\u1100' ? 2 : 1), 0) > 18 ? 'long' : '')
-  const side = (id: string, light?: boolean) => { const s = table.find(x => x.team === id)!; return <div><Badge team={T(id)} size={60} light={light} /><b className={long(T(id).name)}>{T(id).name}</b><span>{s.g ? `${s.rank}위` : '경기 전'}</span></div> }
+  const side = (id: string, light?: boolean) => { const s = table.find(x => x.team === id)!; return <div><Badge team={T(id)} size={60} light={light} /><b className={long(T(id).name)} title={T(id).name}>{T(id).name}</b><span>{s.g ? `${s.rank}위` : '경기 전'}</span></div> }
   return (
     <div className="home">
       {next && opp && os ? <section className="hero next">
@@ -93,7 +93,7 @@ export function Home({ go }: { go: Go }) {
         <ul>{ahead.slice(1, 5).map(g => <GameRow key={g.seq} g={g} team={MY_TEAM} go={go} />)}</ul>{ahead.length < 2 && <p className="empty">남은 경기 없음</p>}
       </Card>
       <Card title="팀 선두" cls="h-le wideonly">
-        <div className="lead">{lead.map(([label, rows]) => <div key={label}><h3>{label}</h3><ol>{rows.map(([key, name, v]) => <li key={key} className={key === MY_KEY ? 'me' : ''}><button onClick={() => go('player/' + encodeURIComponent(key) + (label === '방어율' || label === '탈삼진' ? '/투구' : ''))}><b>{name}</b><em>{v}</em></button></li>)}</ol></div>)}</div>
+        <div className="lead">{lead.map(([label, rows]) => <div key={label}><h3>{label}</h3>{!rows.length && <p>기록 없음</p>}<ol>{rows.map(([key, name, v]) => <li key={key} className={key === MY_KEY ? 'me' : ''}><button onClick={() => go('player/' + encodeURIComponent(key) + (label === '방어율' || label === '탈삼진' ? '/투구' : ''))}><b>{name}</b><em>{v}</em></button></li>)}</ol></div>)}</div>
       </Card>
     </div>
   )

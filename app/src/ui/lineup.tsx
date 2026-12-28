@@ -11,18 +11,18 @@ const STEP = ['참석', '타순', '오더지'] as const
 const SPOT: [Position, number, number][] = [['좌익', 84, 62], ['중견', 220, 36], ['우익', 356, 62], ['유격', 158, 112], ['2루', 282, 112], ['3루', 84, 168], ['1루', 356, 168], ['투수', 220, 172], ['포수', 220, 254]]
 
 /** 어느 자리가 비었는지 한눈에 보는 수비 배치. PC에서만 보인다. */
-function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: string; name: (key: string) => string }) {
+export function Field({ slots, pitcher, name }: { slots: L['slots']; pitcher: string; name: (key: string) => string }) {
   return (
     <section className="card field" aria-label="수비 배치">
-      <svg viewBox="0 0 440 282" role="img" aria-label="수비 배치">
-        <path fill="#CDEFE1" d="M220 268 14 104C96 -20 344 -20 426 104z" />
-        <path fill="#F0E2CB" d="M220 268 112 180C132 92 308 92 328 180z" />
+      <svg viewBox="0 0 440 292" role="img" aria-label="수비 배치">
+        <path fill="#CDEFE1" d="M220 288 10 104C96 -20 344 -20 430 104z" />
+        <path fill="#F0E2CB" d="M220 288 108 180C132 92 308 92 332 180z" />
         <path fill="#CDEFE1" stroke="#fff" strokeWidth="2" d="M220 250 152 188 220 132 288 188z" />
         {SPOT.map(([pos, x, y]) => {
           const who = name(slots.find(s => s.pos === pos)?.key ?? (pos === '투수' ? pitcher : ''))
           return (
             <g key={pos} transform={`translate(${x} ${y})`} textAnchor="middle">
-              <rect x="-34" y="-19" width="68" height="38" rx="10" fill="#fff" stroke={who ? '#fff' : '#AEB6B1'} strokeDasharray={who ? undefined : '3 3'} />
+              <rect x="-34" y="-19" width="68" height="38" rx="10" fill="#fff" stroke={who ? '#C3CAC6' : '#AEB6B1'} strokeDasharray={who ? undefined : '3 3'} />
               <text y="-4" fontSize="10.500" fill="#646B67">{pos}</text>
               <text y="12" fontSize="13" fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{who || '-'}</text>
             </g>
@@ -86,19 +86,21 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
     </div>
   )
   if (step === '오더지') return (
-    <div>{head}<Card cls="paper">
+    <div>{head}<div className="grid order"><Card>
       <div className="sheet">
         <h2>{T(MY_TEAM).name} 오더</h2>
         <p>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 ({dayOf(g.date)}) {g.time} {g.venue}, 상대 {T(opp).name}</p>
         <table><thead><tr><th>타순</th><th>번호</th><th>이름</th><th>수비</th></tr></thead>
           <tbody>{Array.from({ length: 9 }, (_, i) => { const s = slots[i], r = s && by(s.key); return <tr key={i}><td>{i + 1}</td><td>{r?.no}</td><td>{r?.name}</td><td>{s?.pos}</td></tr> })}
             {dh && <tr><td>투수</td><td>{by(lu.pitcher)?.no}</td><td>{by(lu.pitcher)?.name}</td><td>투수</td></tr>}</tbody></table>
+      </div></Card>
+      <Card><div className="sheet">
         <p className="bn"><b>후보</b> {rest.map(r => `${r.name}(${r.no})`).join('  ')}</p>
         {lu.memo && <p className="bn"><b>메모</b> {lu.memo}</p>}
       </div>
       <div className="btns noprint"><button className="pri" onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}</div>
       {copied && <pre className="cp noprint" role="status">{copied}</pre>}
-    </Card></div>
+    </Card></div></div>
   )
   return (
     <div>

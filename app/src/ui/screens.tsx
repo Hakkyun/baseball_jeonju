@@ -1,9 +1,10 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { BatLine, PitLine, Side } from '../core/types'
-import { batting, cmpGame, doneGames, f2, f3, gbText, ip, otherSide, pitching, playerKey, playerLog, resultOf, sideOf, standings, threats, type BatSum, type PitSum, type Standing } from '../core/stats'
+import { batting, cmpGame, doneGames, f2, f3, gbText, ip, otherSide, pitching, playerKey, playerLog, resultOf, sideOf, standings, threats, type BatSum, type PitSum, type PlayerLog, type Standing } from '../core/stats'
 import { ME, MY_TEAM } from '../core/sample'
 import type { Lineup as Saved } from '../core/lineup'
 import { read, useTab } from './store'
+import { Field } from './lineup'
 import { Badge, Card, Pick, Shield, dayOf, Form, GameRow, Kpis, md, More, Res, Row, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
 
 export type Go = (hash: string) => void
@@ -66,7 +67,7 @@ export function Squad({ go }: { go: Go }) {
   return <Card flush><Tabs items={['타자', '투수'] as const} value={k} onChange={setK} /><PlayersTable team={MY_TEAM} kind={k} go={go} /></Card>
 }
 
-export function Player({ id, kind, go, bare }: { id: string; kind?: string; go: Go; bare?: boolean }) {
+export function Player({ id = '', kind, go, bare }: { id?: string; kind?: string; go: Go; bare?: boolean }) {
   const l = useLeague(), T = useTeam()
   const team = id.split('|')[0]
   const b = batting(l.games, team).find(x => x.key === id), p = pitching(l.games, team).find(x => x.key === id)
@@ -102,13 +103,28 @@ export function Player({ id, kind, go, bare }: { id: string; kind?: string; go: 
       </Card>
       <Card title="월별" flush cls="wideonly"><table className="mon"><thead><tr><th />{(t === '타격' ? ['경기', '타수', '안타', '타점', '타율'] : ['경기', '이닝', '삼진', '자책', '방어율']).map(h => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{months.map(x => <tr key={x.m}><td>{+x.m.slice(5)}월</td><td>{x.n}</td>{t === '타격' ? <><td>{x.b?.ab}</td><td>{x.b?.h}</td><td>{x.b?.rbi}</td><td><b>{f3(x.b?.avg ?? null)}</b></td></> : <><td>{ip(x.p?.outs ?? 0)}</td><td>{x.p?.so}</td><td>{x.p?.er}</td><td><b>{f2(x.p?.era ?? null)}</b></td></>}</tr>)}</tbody></table></Card></div>
-      <Card title="경기별"><ul className="plog">{log.map(x => <Row key={x.game.seq} lead={<Badge team={T(x.opp)} size={36} />} title={T(x.opp).name} sub={`${md(x.game.date)} ${x.game.venue}`}
-        value={t === '타격' ? batText(x.bat!) : pitText(x.pit!)} note={<>{x.game.score[sideOf(x.game, team)!]}:{x.game.score[sideOf(x.game, x.opp)!]}<Res r={x.res} /></>} onClick={() => go(`game/${x.game.seq}`)} />)}</ul></Card>
+      <Card title="경기별" cls="logs"><ul className="plog">{log.map(x => <Row key={x.game.seq} lead={<Badge team={T(x.opp)} size={36} />} title={T(x.opp).name} sub={`${md(x.game.date)} ${x.game.venue}`}
+        value={t === '타격' ? batText(x.bat!) : pitText(x.pit!)} note={<>{t === '투구' && x.pit!.dec && DEC[x.pit!.dec]} {x.game.score[sideOf(x.game, team)!]}:{x.game.score[sideOf(x.game, x.opp)!]}<Res r={x.res} /></>} onClick={() => go(`game/${x.game.seq}`)} />)}</ul>
+        <LogTable log={log} kind={t} team={team} go={go} /></Card>
     </div></>
   )
 }
+const DEC = { 승: '승리', 패: '패전', 세: '세이브' }
+/** PC의 경기별 기록은 표로 모두 펼친다. */
+function LogTable({ log, kind, team, go }: { log: PlayerLog[]; kind: '타격' | '투구'; team: string; go: Go }) {
+  const T = useTeam()
+  const cols = kind === '타격' ? ['타석', '타수', '안타', '타점', '득점', '도루', '4사구', '삼진'] : ['결과', '이닝', '자책', '실점', '피안타', '4사구', '삼진', '투구수']
+  const cells = (x: PlayerLog) => { const b = x.bat, p = x.pit; return kind === '타격' ? (b ? [b.pa, b.ab, b.h, b.rbi, b.r, b.sb, b.bb + b.hbp, b.so] : []) : p ? [p.dec ? DEC[p.dec] : '-', ip(p.outs), p.er, p.r, p.h, p.bb, p.so, p.np] : [] }
+  return (
+    <div className="scroll wideonly"><table className="log"><thead><tr><th>날짜</th><th>상대</th><th>점수</th>{cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{log.map(x => { const open = () => go(`game/${x.game.seq}`); return (
+        <tr key={x.game.seq} className="go" onClick={open}><td>{md(x.game.date)}</td><td><button onClick={e => { e.stopPropagation(); open() }}><Badge team={T(x.opp)} size={26} /><b>{T(x.opp).name}</b></button></td>
+          <td><span>{x.game.score[sideOf(x.game, team)!]}:{x.game.score[sideOf(x.game, x.opp)!]}<Res r={x.res} /></span></td>{cells(x).map((v, i) => <td key={i}>{v}</td>)}</tr>
+      ) })}</tbody></table></div>
+  )
+}
 const batText = (b: BatLine) => `${b.ab}타수 ${b.h}안타` + (b.hr ? ` ${b.hr}홈런` : '') + (b.rbi ? ` ${b.rbi}타점` : '')
-const pitText = (p: PitLine) => `${ip(p.outs)}이닝 ${p.er}자책 ${p.so}삼진` + (p.dec ? ` ${p.dec}` : '')
+const pitText = (p: PitLine) => `${ip(p.outs)}이닝 ${p.er}자책 ${p.so}삼진`
 
 export function Games({ go }: { go: Go }) {
   const l = useLeague()
@@ -139,10 +155,10 @@ function SavedLineup({ seq, go }: { seq: number; go: Go }) {
   const person = (k: string) => { const [, name, no] = k.split('|'); return { name, no } }
   if (!lu?.slots.length) return null
   return (
-    <Card title="라인업" right={<More onClick={() => go(`lineup/${seq}`)}>고치기</More>}>
+    <div className="grid saved"><Card title="라인업" right={<More onClick={() => go(`lineup/${seq}`)}>고치기</More>}>
       <ol className="mini">{lu.slots.map((s, i) => <li key={s.key}><button onClick={() => go('player/' + encodeURIComponent(s.key))}><i>{i + 1}</i><b>{person(s.key).name}</b><small>{person(s.key).no}</small><em className="ps">{s.pos}</em></button></li>)}
         {lu.pitcher && <li><button onClick={() => go('player/' + encodeURIComponent(lu.pitcher) + '/투구')}><i /><b>{person(lu.pitcher).name}</b><small>{person(lu.pitcher).no}</small><em className="ps">투수</em></button></li>}</ol>
-    </Card>
+    </Card><Field slots={lu.slots} pitcher={lu.pitcher} name={k => (k ? person(k).name : '')} /></div>
   )
 }
 
@@ -171,9 +187,9 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
     <div>
       <section className="hero box">
         <h2>{done ? '경기완료' : g.status === 'playing' ? '경기중' : '경기전'}</h2>
-        <div className="vsr">{sides.map((s, i) => <Fragment key={s}>{i === 1 && <strong>{done ? <><i className={dim(sides[0])}>{g.score[sides[0]]}</i>:<i className={dim(sides[1])}>{g.score[sides[1]]}</i></> : g.time}</strong>}<div><Badge team={T(g[s])} size={60} light={g[s] === MY_TEAM} /><b>{T(g[s]).name}</b><span>{s === 'home' ? '홈' : '원정'}</span></div></Fragment>)}</div>
+        <div className="vsr">{sides.map((s, i) => <Fragment key={s}>{i === 1 && <strong>{done ? <><i className={dim(sides[0])}>{g.score[sides[0]]}</i>:<i className={dim(sides[1])}>{g.score[sides[1]]}</i></> : g.time}</strong>}<div><Badge team={T(g[s])} size={60} light={g[s] === MY_TEAM} /><b title={T(g[s]).name}>{T(g[s]).name}</b><span>{s === 'home' ? '홈' : '원정'}</span></div></Fragment>)}</div>
         <p><b>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 {dayOf(g.date)}요일{done ? ' ' + g.time : ''}</b><span>{g.venue}</span></p>
-        {!done && <div className="btns">{sideOf(g, MY_TEAM) && <button className="pri" onClick={() => go(`lineup/${g.seq}`)}>라인업 짜기</button>}<button onClick={() => go(`scout/${g[sides[1]]}`)}>상대 보기</button></div>}
+        {!done && <div className="btns">{sideOf(g, MY_TEAM) && <button className="pri" onClick={() => go(`lineup/${g.seq}`)}>라인업 짜기</button>}<button onClick={() => go(`scout/${g[sides[1]]}`)}>{sideOf(g, MY_TEAM) ? '상대' : T(g[sides[1]]).name} 보기</button></div>}
       </section>
       {!done && sideOf(g, MY_TEAM) && <SavedLineup seq={g.seq} go={go} />}
       {done && <>
@@ -206,7 +222,7 @@ function Versus({ order }: { order: string[] }) {
   }, [l])
   return (
     <Card title="맞대결" flush cls="wideonly" right={<span className="cnt">승-패-무</span>}>
-      <table className="vs"><thead><tr><th />{order.map(t => <th key={t}><Badge team={T(t)} size={24} /></th>)}</tr></thead>
+      <table className="vs"><thead><tr><th />{order.map(t => <th key={t} aria-label={T(t).name}><Badge team={T(t)} size={24} /></th>)}</tr></thead>
         <tbody>{order.map(a => <tr key={a} className={a === MY_TEAM ? 'me' : ''}><td>{T(a).name}</td>{order.map(b => { const c = vs.get(a + '|' + b); return <td key={b} className={c && c[0] > c[1] ? 'up' : ''}>{a === b ? '' : c ? c.join('-') : '-'}</td> })}</tr>)}</tbody></table>
     </Card>
   )

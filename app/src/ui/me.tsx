@@ -32,7 +32,7 @@ function Schedule({ go }: { go: (h: string) => void }) {
         return <li key={g.seq} className={!done ? '' : played(g, MY_TEAM, ME) ? 'in' : 'out'}><button onClick={() => go(`game/${g.seq}`)}>
           <span className="sd"><b>{md(g.date)}</b><small>{dayOf(g.date)} {g.time}</small></span><Badge team={T(o)} size={32} />
           <span className="so"><b>{T(o).name}</b><small>{g.venue} {s === 'home' ? '홈' : '원정'}</small></span>
-          <span className="sr">{done ? <><b>{g.score[s]}:{g.score[otherSide(s)]}<Res r={resultOf(g, MY_TEAM)!} /></b><small>{played(g, MY_TEAM, ME) ? '출전' : '불참'}</small></> : g === next ? <b className="dday">{daysTo(l.today, g.date) ? `D-${daysTo(l.today, g.date)}` : '오늘'}</b> : null}</span>
+          <span className="sr">{done ? <><b>{g.score[s]}:{g.score[otherSide(s)]}<Res r={resultOf(g, MY_TEAM)!} /></b><small>{played(g, MY_TEAM, ME) ? '출전' : '불참'}</small></>  : g === next ? <b className="dday">{daysTo(l.today, g.date) ? `D-${daysTo(l.today, g.date)}` : '오늘'}</b> : <span className="soon">예정</span>}</span>
         </button></li>
       })}</ul></Card>)}</div>
     </div>
@@ -74,7 +74,7 @@ function Journal() {
         <div className="btns"><button className="pri" onClick={() => start(left[0]?.seq)}>일지 쓰기</button></div></div>
       <Card title="경기일지" right={<span className="cnt">{all.length}경기</span>}><ul className="jr">{all.map(n => (
         <li key={n.id}><button aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? null : n.id)}>
-          <span className="jm"><b>{n.opponent || '상대'}</b><small>{md(n.date)} ({dayOf(n.date)}) {n.pit ? pitLine(n.pit) : n.bat ? batLine(n.bat) : n.line}</small></span>{n.res && <Res r={n.res} />}<em>{n.score}</em></button>
+          <span className="jm"><b>{n.opponent || '상대'}</b><small>{md(n.date)} ({dayOf(n.date)}) {n.pit ? pitLine(n.pit) : n.bat ? batLine(n.bat) : n.line}</small></span><em>{n.score}{n.res && <Res r={n.res} />}</em></button>
           {open === n.id && <div className="jd">
             {n.pit && <Cells items={pitCells(n.pit)} />}
             {n.bat && <><h3>{n.pit ? '타격' : n.bat.pos}</h3><Cells items={batCells(n.bat)} /></>}
@@ -105,7 +105,7 @@ function NoteForm({ d, set, games, pick, save, close }: { d: Note; set: (n: Note
   return (
     <Card title="일지 쓰기" right={games && <Pick aria-label="경기" value={d.seq ?? ''} onChange={e => pick(e.target.value ? +e.target.value : undefined)}>{games.map(([s, n]) => <option key={s} value={s}>{n}</option>)}<option value="">직접 적기</option></Pick>}>
       {d.seq
-        ? <p className="gline"><b>{d.opponent}</b>{d.res && <Res r={d.res} />}<b>{d.score}</b><span>{md(d.date)} ({dayOf(d.date)}){d.bat ? ' ' + batLine(d.bat) : ''}</span></p>
+        ? <p className="gline"><b>{d.opponent}</b><b>{d.score}</b>{d.res && <Res r={d.res} />}<span>{md(d.date)} ({dayOf(d.date)}){d.bat ? ' ' + batLine(d.bat) : ''}</span></p>
         : <div className="fm">
           <label>날짜<input type="date" value={d.date} onChange={e => set({ ...d, date: e.target.value })} /></label>
           <label>상대<input value={d.opponent} onChange={e => set({ ...d, opponent: e.target.value })} /></label>
