@@ -6,7 +6,7 @@
    묶음은 선 없이 흰 바탕. 가는 선은 숫자 표에만. 
    색은 7월에 정한 유니폼 세 색. 민트는 머리줄, 메뉴, 고른 것, 승리(옅으면 우리와 나, 정렬한 열), 투수 숫자는 짙은 민트.
    핫핑크는 타격 숫자와 머리 그림의 큰 단추, 불참과 안 됨. 골드는 1위, 무승부, 진행 중(△). 글자색은 바탕과 4.5배(큰 글자 3배) 넘게. */
-:root{--mint:#35CE9C;--mint-w:#CDF3E5;--mint-s:#EAF9F3;--on:#0F3A2D;--link:#0B7A58;--hot:#D42B80;--gold:#FBC01F;--deep:#22BD8B;--pit:#0A8660;--pink:#C71F70;--pink-w:#FBE8F1;--ink:#1F2421;--mut:#646B67;--page:#F1F3F2;--card:#fff;--line:#E5E8E6;--hair:#EEF1EF;--gap:12px;--in:20px;color-scheme:light}
+:root{--mint:#35CE9C;--mint-w:#CDF3E5;--mint-s:#EAF9F3;--on:#0F3A2D;--link:#0B7A58;--hot:#D42B80;--gold:#FBC01F;--deep:#22BD8B;--pit:#0A8660;--pink:#B81F63;--pink-w:#FBE8F1;--ink:#1F2421;--mut:#646B67;--page:#F1F3F2;--card:#fff;--line:#E5E8E6;--hair:#EEF1EF;--gap:12px;--in:20px;color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--page);color:var(--ink);font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;-webkit-text-size-adjust:100%}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -201,10 +201,10 @@ aside{display:block;position:sticky;top:0;flex:none;width:216px;height:100vh;pad
 @media (min-width:1200px){
 .duet{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--gap)}.duet .card{display:flex;flex-direction:column;justify-content:center}.duet .inn th,.duet .inn td{height:56px}.grid.jrn>div:first-child{position:sticky;top:72px}
 }
-@media (min-width:900px) and (hover:hover){.row,.sch button,.jr>li>button,.duel{width:calc(100% + 24px);margin:0 -12px;padding:0 12px;border-radius:12px}.row:hover,.sch button:hover,.jr>li>button:hover,.duel:hover{background:#F7F9F8}tr.go:not(.me):hover td{background:#F7F9F8}}
+@media (min-width:900px) and (hover:hover){.row,.sch button,.jr>li>button,.duel{width:calc(100% + 24px);margin:0 -12px;padding:0 12px;border-radius:12px}.row:hover,.sch button:hover,.jr>li>button:hover,.duel:hover{background:#F7F9F8}tr.go:not(.me):hover td:not(.sorted){background:#F7F9F8}}
 @media (min-width:1500px){.log th.xl,.log td.xl{display:table-cell}.grid.pit{grid-template-columns:1fr 1fr}.grid.line{grid-template-columns:3fr 4fr}.pool{grid-template-columns:repeat(5,1fr)}.att{grid-template-columns:repeat(8,1fr)}}
 /* 세 색 입히기 */
-.next,.box{background-image:linear-gradient(315deg,var(--hot) 0,var(--hot) 86px,var(--gold) 86px,var(--gold) 97px,transparent 97px),linear-gradient(45deg,var(--deep) 0,var(--deep) 86px,transparent 86px)}
+.next,.box{background-image:linear-gradient(315deg,var(--hot) 0,var(--hot) 86px,var(--gold) 86px,var(--gold) 97px,rgba(53,206,156,0) 97px),linear-gradient(45deg,var(--deep) 0,var(--deep) 86px,rgba(53,206,156,0) 86px)}
 .who{background-image:linear-gradient(120deg,transparent 58%,rgba(0,0,0,.09) 58%)}
 .btns .pri{background:var(--mint);color:var(--on)}.hero .btns .pri{background:var(--hot);color:#fff}
 .duo button:first-child strong,.kpis .bat{color:var(--hot)}.duo button+button strong,.kpis .pit{color:var(--pit)}
@@ -213,8 +213,9 @@ aside{display:block;position:sticky;top:0;flex:none;width:216px;height:100vh;pad
 .st .sorted{background:var(--mint-s)}.st .me .sorted{background:#A9E9D1}
 .bar .tabs .on{background:var(--mint);color:var(--on)}
 .card .tabs .on{border-bottom-color:var(--mint)}
-.lead li:first-child em{color:var(--hot)}.lead>div:nth-child(n+3) li:first-child em{color:var(--pit)}
+.lead li:first-child em{color:var(--hot)}.lead>div:nth-child(n+3) li:first-child em{color:var(--pit)}.lead li.me:first-child em{color:var(--pink)}.lead>div:nth-child(n+3) li.me:first-child em{color:#08704F}
+aside :focus-visible,.top :focus-visible,.hero :focus-visible,.bar .tabs .on:focus-visible,.btns .pri:focus-visible{outline-color:currentColor}
 @media (max-width:899px){.top:not(.tint){background:var(--mint);color:var(--on)}.top span{color:inherit}main{background:linear-gradient(var(--mint) 44px,transparent 44px)}}
 @media (max-width:374px){.m{width:20px;height:20px;margin:0 -5px;line-height:20px}}
 @media (min-width:900px){aside{background:var(--mint)}.side button{color:var(--on)}.side [aria-current]{background:#fff;color:var(--on)}}
-@media print{.grid{display:block!important}aside,.top,.bottom,.noprint{display:none!important}.card{border-radius:0;padding:0}body{background:#fff}}
+@media print{.grid{display:block!important}aside,.top,.bottom,.noprint{display:none!important}.card{border-radius:0;padding:0}body,main{background:#fff}}
