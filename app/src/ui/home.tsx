@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { batting, cmpGame, doneGames, f2, f3, ip, otherSide, pitching, resultOf, sideOf, standings } from '../core/stats'
 import type { Game } from '../core/types'
+import { nowOf } from '../core/clock'
 import { MY_TEAM } from '../core/sample'
 import { useStored } from './store'
 import { FieldMap } from './field'
@@ -11,11 +12,12 @@ import { MY_KEY, nextStep, starters, stepPath, useCoach, useRoster, useWeek } fr
 interface Memo { id: number; text: string; date: string }
 /** 팀 공지. 접었을 때는 늘 한 줄. 로그인이 생기면 팀이 같이 본다. */
 function Notice() {
+  const l = useLeague()
   const [raw, setRaw] = useStored<unknown>('notice', []), [rawText, setText] = useStored<unknown>('notice-draft', null)
   const ok = (v: unknown): Memo[] => (Array.isArray(v) ? v.filter(m => typeof m?.text === 'string' && typeof m?.date === 'string') : [])
   const all = ok(raw), setAll = (f: (a: Memo[]) => Memo[]) => setRaw((v: unknown) => f(ok(v))), text = typeof rawText === 'string' ? rawText : null
   const [open, setOpen] = useState(false)
-  const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: new Date().toISOString().slice(0, 10) }, ...a]); setText(null) }
+  const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: nowOf(l).slice(0, 10) }, ...a]); setText(null) }
   const last = all[0], coach = useCoach()
   return (
     <section className="card note">

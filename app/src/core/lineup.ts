@@ -32,5 +32,5 @@ export function checkLineup(l: Lineup): string[] {
 /** 지난 라인업을 가져온다. 이번에 못 오는 사람의 자리는 수비만 남기고 비운다. */
 export const reuse = (from: Lineup, gameSeq: number, comes: (key: string) => boolean): Lineup => ({ ...emptyLineup(gameSeq), slots: from.slots.slice(0, 9).map(s => (comes(s.key) ? s : { key: '', pos: s.pos })), pitcher: from.slots.some(s => s.pos === '지명') && comes(from.pitcher) ? from.pitcher : '' })
 /** 지명타자를 안 쓰면 따로 적은 투수는 없는 것으로 친다 */
-export const clean = (l: Lineup): Lineup => (l.pitcher && !l.slots.some(s => s.key && s.pos === '지명') ? { ...l, pitcher: '' } : l)
+export const clean = (l: Lineup): Lineup => (l.pitcher && !l.slots.some(s => s.pos === '지명') ? { ...l, pitcher: '' } : l)
 export const sameLineup = (a: Lineup, b: Lineup) => { const t = (l: Lineup) => { const c = clean(l); return JSON.stringify([c.slots, c.pitcher, c.memo]) }; return t(a) === t(b) }

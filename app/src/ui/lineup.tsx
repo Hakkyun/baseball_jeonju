@@ -97,9 +97,9 @@ export function Lineup({ seq, want, go }: { seq?: number; want?: string; go: (h:
     </>
   )
   if (step === '투표') return <div>{head}<Ballot w={w} all={all} coach={coach} onNext={() => to('타순')} /></div>
-  if (step === '라인업') return <div>{head}{final ? <div className="grid order"><Sheet o={fixed} /><Card><Rest o={fixed} /></Card></div> : <Card><p className="empty">아직 확정 전</p></Card>}</div>
+  if (step === '라인업') return <div>{head}{final ? <div className="grid order"><Sheet o={fixed} /><Card><Rest o={fixed} /></Card></div> : <Card><p className="empty">{g.status === 'done' ? '확정한 라인업 없음' : '아직 확정 전'}</p></Card>}</div>
   if (step === '출력') return (
-    <div>{head}<div className="grid order"><Sheet o={order}><div className="noprint">{line([...(filled.length && !w.settled ? [final ? '고친 것 확정 전' : '확정 전'] : []), ...problems])}</div></Sheet>
+    <div>{head}<div className="grid order"><Sheet o={order}><div className="noprint">{line([...((filled.length || final) && !w.settled ? [final ? '고친 것 확정 전' : '확정 전'] : []), ...problems])}</div></Sheet>
       <div><Card title="팀 공유용"><Rest o={order} />
       <div className="btns noprint"><button className="pri" disabled={!filled.length || busy} onClick={() => save(TEAM_FORM)}>{busy ? '저장 중' : '엑셀 저장'}</button><button disabled={!filled.length} onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}</div>
       {saved && <p className="cnt noprint" role="status">{saved}</p>}
