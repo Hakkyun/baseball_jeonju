@@ -1,4 +1,5 @@
 import type { BatLine, Game, League, PitLine, Side, Team } from './types'
+import { emptyMoney, type Money } from './dues'
 import { POSITIONS } from './lineup'
 import type { Votes } from './vote'
 
@@ -172,6 +173,20 @@ const DATES = ['2026-03-22', '2026-03-29', '2026-04-05', '2026-04-12', '2026-04-
 const VENUES = ['효자야구장', '솔내야구장', '필연야구장', '진안야구장']
 const TIMES = ['08:00', '10:00', '12:00', '14:00']
 
+/** 지어낸 살림. 금액, 계좌, 직책 모두 진짜가 아니다. */
+function sampleMoney(keys: string[]): Money {
+  const fee: number = 30000, till = (n: number, from = 0): number[] => Array.from({ length: 12 }, (_, i) => (i >= from && i < n ? fee : 0))
+  const how = [till(7), till(12), till(7), till(6), till(7), till(7), till(12), till(5), till(7), till(7), till(7, 4), till(6), till(7), till(0)]
+  how[4][2] = 20000; how[8][5] = 10000
+  const spend = (id: number, date: string, item: string, amount: number) => ({ id, date, item, amount })
+  return {
+    ...emptyMoney(), fee, carry: 412000, bank: '예시은행', account: '000-0000-0000-00', holder: '예시 총무',
+    paid: Object.fromEntries(keys.map((k, i) => [k, how[i] ?? till(7)])), exempt: keys.slice(13, 14), titles: { [keys[13]]: '단장', [keys[0]]: '감독', [keys[5]]: '코치', [keys[8]]: '총무' },
+    spends: [spend(1, '2026-02-14', '리그 참가비', 900000), spend(2, '2026-03-02', '유니폼', 260000), spend(3, '2026-03-22', '물·음료', 18500), spend(4, '2026-04-05', '구장 대여', 80000), spend(5, '2026-04-19', '물·음료', 21000), spend(6, '2026-05-03', '식사비', 154000), spend(7, '2026-05-17', '구장 대여', 80000), spend(8, '2026-06-07', '물·음료', 16800), spend(9, '2026-06-28', '식사비', 132000), spend(10, '2026-06-28', '리그비', 300000)],
+    incomes: [{ id: 11, date: '2026-05-10', name: '찬조금', amount: 100000 }],
+  }
+}
+
 export function sampleLeague(seed = 202, played = 15): League {
   const r = rng(seed)
   const names = new Set<string>([ME.name])
@@ -197,5 +212,6 @@ export function sampleLeague(seed = 202, played = 15): League {
   const next = games.find(g => g.status === 'before' && (g.home === MY_TEAM || g.away === MY_TEAM))
   const others = ros[MY_TEAM].filter(p => p.name !== ME.name)
   const votes: Votes = Object.fromEntries(others.slice(0, -1).map((p, i, a) => [`${MY_TEAM}|${p.name}|${p.no}`, i === a.length - 1 ? 'X' : i === a.length - 2 ? '?' : 'O']))
-  return { votes: next ? { [next.seq]: votes } : {}, season: 2026, name: '일요 5부', today: '2026-07-02', now: '2026-07-02T19:00', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
+  const money = sampleMoney(ros[MY_TEAM].map(p => `${MY_TEAM}|${p.name}|${p.no}`))
+  return { money, votes: next ? { [next.seq]: votes } : {}, season: 2026, name: '일요 5부', today: '2026-07-02', now: '2026-07-02T19:00', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
 }

@@ -10,9 +10,11 @@ import { dayOf, md, useLeague, useTeam } from './bits'
 import { read, useStored } from './store'
 
 /** 로그인이 생기면 그 사람의 역할이 온다. 지금은 예시에서 골라 본다. */
-export type Role = '감독' | '팀원'
+export type Role = '감독' | '총무' | '팀원'
+export const ROLES: Role[] = ['감독', '총무', '팀원']
 export const RoleCtx = createContext<Role>('감독')
 export const useCoach = () => useContext(RoleCtx) === '감독'
+export const useTreasurer = () => useContext(RoleCtx) === '총무'
 export const MY_KEY = playerKey(MY_TEAM, ME)
 
 export interface Mate { key: string; name: string; no: string; pos: string; avg: number | null }

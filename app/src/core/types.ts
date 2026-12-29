@@ -1,3 +1,4 @@
+import type { Money } from './dues'
 import type { Votes } from './vote'
 
 export type Side = 'home' | 'away'
@@ -33,6 +34,7 @@ export interface Person { name: string; no: string; pos: string }
 export interface League {
   roster?: Person[]
   /** 경기마다 처음에 채워 둘 투표. 예시 기록에서만 쓴다 */ votes?: Record<number, Votes>
+  /** 처음에 채워 둘 살림. 예시 기록에서만 쓴다 */ money?: Money
   /** 지금 때 YYYY-MM-DDTHH:MM. 없으면 기기의 시계 */ now?: string
   season: number; name: string; today: string; sample: boolean; teams: Team[]; games: Game[]
 }

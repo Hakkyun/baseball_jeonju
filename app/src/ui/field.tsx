@@ -19,7 +19,7 @@ export function fit(name: string, room: number, size: number) {
 export function FieldMap({ lu, name, small }: { lu: Lineup; name: (key: string) => string; small?: boolean }) {
   const dh = lu.slots.find(s => s.pos === '지명')
   const at = (pos: Position) => name(lu.slots.find(s => s.key && s.pos === pos)?.key ?? (pos === '투수' ? lu.pitcher : ''))
-  const [w, h, size] = small ? [66, 36, 13] : [68, 38, 13]
+  const [w, h, size] = small ? [66, 40, 13] : [68, 40, 13]
   const spots: Spot[] = [...(small ? SMALL : WIDE), ...(dh ? [(small ? ['지명', 244, 222] : ['지명', 372, 254]) as Spot] : [])]
   return (
     <svg viewBox={small ? '0 0 292 246' : '0 0 440 292'} role="img" aria-label={'수비 배치. ' + spots.map(([p]) => `${p} ${at(p) || '비어 있음'}`).join(', ')}>
@@ -38,8 +38,8 @@ export function FieldMap({ lu, name, small }: { lu: Lineup; name: (key: string) 
           <g key={pos} transform={`translate(${x} ${y})`} textAnchor="middle">
             <title>{`${pos} ${who || '비어 있음'}`}</title>
             <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="10" fill="#fff" stroke={who ? '#C3CAC6' : '#AEB6B1'} strokeDasharray={who ? undefined : '3 3'} />
-            <text y="-5" fontSize="12" fill="#646B67">{pos}</text>
-            <text y="11" fontSize={f.size} fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{f.text || '-'}</text>
+            <text y="-3.5" fontSize="12" fill="#646B67">{pos}</text>
+            <text y={11.5} fontSize={f.size} fontWeight={who ? 700 : 400} fill={who ? '#1F2421' : '#646B67'}>{f.text || '-'}</text>
           </g>
         )
       })}
