@@ -150,7 +150,7 @@ select,input,textarea{max-width:100%;min-height:48px;padding:0 14px;border:0;bor
 }
 @media (min-width:900px){
 .top .wideonly+.as{margin-left:20px}
-.h-sp svg[role=img]{max-height:264px}
+.h-sp svg[role=img]{height:264px}
 :root{--gap:16px;--in:24px}
 .app{display:flex}.bottom{display:none}
 aside{display:block;position:sticky;top:0;flex:none;width:216px;height:100vh;padding:20px 12px;background:var(--card)}.brand{display:flex;align-items:center;gap:10px;height:40px;margin-bottom:20px;padding:0 10px;font-size:17px;font-weight:700}
