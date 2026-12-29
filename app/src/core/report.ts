@@ -1,7 +1,7 @@
-import { byItem, fullYear, man, months, totals, type Money } from './dues'
+import { byItem, fullYear, months, totals, type Money } from './dues'
 import { col, xlsx, type Cell, type Sheet } from './xlsx'
 
-export interface Member { key: string; name: string }
+export interface Member { key: string; name: string; title: string }
 /** 총회 자료. 회비 표, 항목별 지출, 요약 세 장. 요약은 앞의 두 장을 수식으로 셈한다. */
 export function yearReport(team: string, year: number, m: Money, members: Member[]) {
   const c = (v: string | number, s: Cell['s'], f?: string): Cell => ({ v, s, ...(f ? { f } : {}) })
@@ -12,12 +12,12 @@ export function yearReport(team: string, year: number, m: Money, members: Member
     rows: [...top('회비', '단위 만 원'), { h: 24, cells: ['이름', '직책', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), '비고'].map(v => c(v, 'head')) },
       ...members.map(p => {
         const ex = m.exempt.includes(p.key), s = ex ? 'mark' : 'cell'
-        return { h: 22, cells: [c(p.name, ex ? 'mark' : 'name'), c(m.titles[p.key] ?? '', s), ...months(m, p.key).map(v => c(v ? Number(man(v)) : '', s)), c(ex ? '면제' : fullYear(m, p.key) ? '1년 완납' : '', s)] }
+        return { h: 22, cells: [c(p.name, ex ? 'mark' : 'name'), c(p.title, s), ...months(m, p.key).map(v => c(v ? v / 10000 : '', s)), c(ex ? '면제' : fullYear(m, p.key) ? '1년 완납' : '', s)] }
       })],
   }
   const items = byItem(m).filter(x => x.total), most = Math.max(1, ...items.map(x => x.amounts.length))
   const spent: Sheet = {
-    name: '지출', wide: most > 5, widths: [18, ...Array<number>(most).fill(13)],
+    name: '지출', wide: most > 5, widths: [Math.min(44, Math.max(18, ...items.map(x => [...x.item].length * 2 + 3))), ...Array<number>(most).fill(13)],
     rows: [...top('지출', '단위 원'), { h: 24, cells: [c('항목', 'head'), ...Array.from({ length: most }, (_, i) => c(i ? '' : '금액', 'head'))] },
       ...items.map(x => ({ h: 22, cells: [c(x.item, 'left'), ...Array.from({ length: most }, (_, i) => c(x.amounts[i] ?? '', 'num'))] }))],
     merges: most > 1 ? [`B3:${col(most)}3`] : [],

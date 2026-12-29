@@ -1,20 +1,19 @@
-/** 참석 투표. O 참석, X 불참, ? 미정, 없으면 아직 안 함 */
+/** 참석 투표. 자기 것만 바꾼다. O 참석, X 불참, ? 미정, 없으면 아직 안 함 */
 export type Vote = 'O' | 'X' | '?'
 export type Votes = Record<string, Vote>
 export const VOTE_NAME: Record<Vote, string> = { O: '참석', '?': '미정', X: '불참' }
 const isVote = (v: unknown): v is Vote => v === 'O' || v === 'X' || v === '?'
 /** 예전에는 참석한 사람의 열쇠만 배열로 적었다 */
 export const toVotes = (raw: unknown): Votes => Array.isArray(raw) ? Object.fromEntries(raw.map(k => [String(k), 'O' as Vote])) : raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, Vote] => isVote(e[1]))) : {}
-/** 감독이 대신 적을 때. 누를 때마다 참석, 불참, 미정, 안 함 */
-export function nextVote(v: Votes, key: string): Votes {
-  const { [key]: now, ...rest } = v
-  const next = ({ O: 'X', X: '?', '?': undefined } as const)[now] ?? (now ? undefined : 'O')
-  return next ? { ...rest, [key]: next } : rest
-}
-
-/** 투표를 여닫는 때. 요일은 일요일이 0. 총무 메뉴가 생기면 거기서 고친다. */
+/** 투표를 여닫는 때. 요일은 일요일이 0. 감독이 투표 화면에서 고친다. */
 export interface VoteRule { openDay: number; openTime: string; closeDay: number; closeTime: string }
 export const VOTE_RULE: VoteRule = { openDay: 1, openTime: '00:00', closeDay: 5, closeTime: '23:59' }
+export const toRule = (raw: unknown): VoteRule => {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<VoteRule>, day = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 6 ? v | 0 : d), time = (v: unknown, d: string) => (typeof v === 'string' && /^\d\d:\d\d$/.test(v) ? v : d)
+  return { openDay: day(r.openDay, VOTE_RULE.openDay), openTime: time(r.openTime, VOTE_RULE.openTime), closeDay: day(r.closeDay, VOTE_RULE.closeDay), closeTime: time(r.closeTime, VOTE_RULE.closeTime) }
+}
+/** 닫힌 뒤에도 경기 전까지는 자기 표를 불참으로 바꿀 수 있다. */
+export const canVote = (state: VoteState, over: boolean, mine: Vote | undefined, v: Vote) => state === 'open' || (state === 'closed' && !over && v === 'X' && mine !== 'X')
 export type VoteState = 'before' | 'open' | 'closed'
 
 const DAY = 864e5
@@ -24,7 +23,8 @@ const weekday = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay()
 export function voteWindow(date: string, rule: VoteRule = VOTE_RULE) {
   const before = shift(date, -1)
   const open = shift(before, -((weekday(before) - rule.openDay + 7) % 7))
-  let close = shift(open, (rule.closeDay - rule.openDay + 7) % 7)
+  const gap = (rule.closeDay - rule.openDay + 7) % 7
+  let close = shift(open, gap || (rule.closeTime > rule.openTime ? 0 : 7))
   if (close >= date) close = before
   return { open: `${open}T${rule.openTime}`, close: `${close}T${rule.closeTime}` }
 }

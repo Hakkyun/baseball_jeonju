@@ -2,7 +2,7 @@ import type { Money } from './dues'
 import type { Votes } from './vote'
 
 export type Side = 'home' | 'away'
-export type GameStatus = 'before' | 'playing' | 'done'
+export type GameStatus = 'before' | 'playing' | 'done' | 'off'
 
 export interface Team { id: string; name: string; short: string; color: string; logo?: string }
 
@@ -27,6 +27,9 @@ export interface Game {
   innings: Record<Side, (number | null)[]>
   bat: Record<Side, BatLine[]>
   pit: Record<Side, PitLine[]>
+  /** 취소한 까닭 */ why?: string
+  /** 날짜를 새로 잡은 경기의 투표와 라인업 자리 */ tag?: string
+  /** 앱에서 넣은 경기 */ added?: boolean
 }
 
 export interface Person { name: string; no: string; pos: string }
@@ -35,6 +38,8 @@ export interface League {
   roster?: Person[]
   /** 경기마다 처음에 채워 둘 투표. 예시 기록에서만 쓴다 */ votes?: Record<number, Votes>
   /** 처음에 채워 둘 살림. 예시 기록에서만 쓴다 */ money?: Money
+  /** 처음 직책 */ titles?: Record<string, readonly string[]>
+  /** 로그인이 없는 예시에서 골라 볼 사람. 이름표 → 사람 열쇠 */ cast?: Record<string, string>
   /** 지금 때 YYYY-MM-DDTHH:MM. 없으면 기기의 시계 */ now?: string
   season: number; name: string; today: string; sample: boolean; teams: Team[]; games: Game[]
 }

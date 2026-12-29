@@ -176,12 +176,12 @@ const TIMES = ['08:00', '10:00', '12:00', '14:00']
 /** 지어낸 살림. 금액, 계좌, 직책 모두 진짜가 아니다. */
 function sampleMoney(keys: string[]): Money {
   const fee: number = 30000, till = (n: number, from = 0): number[] => Array.from({ length: 12 }, (_, i) => (i >= from && i < n ? fee : 0))
-  const how = [till(7), till(12), till(7), till(6), till(7), till(7), till(12), till(5), till(7), till(7), till(7, 4), till(6), till(7), till(0)]
+  const how = [till(7), till(0), till(7), till(6), till(7), till(7), till(12), till(5), till(7), till(7), till(7, 4), till(6), till(7), till(12)]
   how[4][2] = 20000; how[8][5] = 10000
   const spend = (id: number, date: string, item: string, amount: number) => ({ id, date, item, amount })
   return {
     ...emptyMoney(), fee, carry: 412000, bank: '예시은행', account: '000-0000-0000-00', holder: '예시 총무',
-    paid: Object.fromEntries(keys.map((k, i) => [k, how[i] ?? till(7)])), exempt: keys.slice(13, 14), titles: { [keys[13]]: '단장', [keys[0]]: '감독', [keys[5]]: '코치', [keys[8]]: '총무' },
+    paid: Object.fromEntries(keys.map((k, i) => [k, how[i] ?? till(7)])), exempt: keys.slice(1, 2),
     spends: [spend(1, '2026-02-14', '리그 참가비', 900000), spend(2, '2026-03-02', '유니폼', 260000), spend(3, '2026-03-22', '물·음료', 18500), spend(4, '2026-04-05', '구장 대여', 80000), spend(5, '2026-04-19', '물·음료', 21000), spend(6, '2026-05-03', '식사비', 154000), spend(7, '2026-05-17', '구장 대여', 80000), spend(8, '2026-06-07', '물·음료', 16800), spend(9, '2026-06-28', '식사비', 132000), spend(10, '2026-06-28', '리그비', 300000)],
     incomes: [{ id: 11, date: '2026-05-10', name: '찬조금', amount: 100000 }],
   }
@@ -193,11 +193,11 @@ export function sampleLeague(seed = 202, played = 15): League {
   const level = [0.35, 0.75, 0.65, 0.55, 0.5, 0.35, 0.2, -0.05]
   const ros = Object.fromEntries(TEAMS.map((t, i) => [t.id, roster(r, i, level[i], names)]))
   const games: Game[] = []
-  const ids = TEAMS.map(t => t.id)
+  const tids = TEAMS.map(t => t.id)
   DATES.forEach((date, week) => {
     // 원탁 방식: 8팀이 7주마다 한 번씩 만난다
     const k = week % 7
-    const rot = [ids[0], ...ids.slice(1).map((_, i) => ids[1 + ((i + k) % 7)])]
+    const rot = [tids[0], ...tids.slice(1).map((_, i) => tids[1 + ((i + k) % 7)])]
     for (let i = 0; i < 4; i++) {
       const [a, b] = [rot[i], rot[7 - i]]
       const flip = (week + i) % 2 === 0
@@ -212,6 +212,7 @@ export function sampleLeague(seed = 202, played = 15): League {
   const next = games.find(g => g.status === 'before' && (g.home === MY_TEAM || g.away === MY_TEAM))
   const others = ros[MY_TEAM].filter(p => p.name !== ME.name)
   const votes: Votes = Object.fromEntries(others.slice(0, -1).map((p, i, a) => [`${MY_TEAM}|${p.name}|${p.no}`, i === a.length - 1 ? 'X' : i === a.length - 2 ? '?' : 'O']))
-  const money = sampleMoney(ros[MY_TEAM].map(p => `${MY_TEAM}|${p.name}|${p.no}`))
-  return { money, votes: next ? { [next.seq]: votes } : {}, season: 2026, name: '일요 5부', today: '2026-07-02', now: '2026-07-02T19:00', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
+  const ids = ros[MY_TEAM].map(p => `${MY_TEAM}|${p.name}|${p.no}`), money = sampleMoney(ids)
+  const titles = { [ids[1]]: ['단장'], [ids[9]]: ['감독'], [ids[5]]: ['코치'], [ids[8]]: ['총무'] }, cast = { 감독: ids[9], 단장: ids[1], 총무: ids[8], 팀원: ids[13] }
+  return { money, titles, cast, votes: next ? { [next.seq]: votes } : {}, season: 2026, name: '일요 5부', today: '2026-07-02', now: '2026-07-02T19:00', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
 }

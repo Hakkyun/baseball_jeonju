@@ -136,7 +136,7 @@ export function GameRow({ g, team, go }: { g: Game; team?: string; go: (h: strin
   const us = team ? sideOf(g, team) : null
   if (us) {
     const o = T(g[otherSide(us)]), r = resultOf(g, team!)
-    return <Row cls="grow" lead={<Badge team={o} />} title={o.name} sub={`${when(g)} ${g.venue}`} value={done ? <>{g.score[us]}:{g.score[otherSide(us)]}{r && <Res r={r} />}</> : <span className="soon">예정</span>} onClick={open} />
+    return <Row cls="grow" lead={<Badge team={o} />} title={o.name} sub={`${when(g)} ${g.venue}`} value={done ? <>{g.score[us]}:{g.score[otherSide(us)]}{r && <Res r={r} />}</> : <span className={g.status === 'off' ? 'soon off' : 'soon'}>{g.status === 'off' ? '취소' : '예정'}</span>} onClick={open} />
   }
   const lose = (s: 'home' | 'away') => (done && g.score[s] < g.score[otherSide(s)] ? 'lose' : '')
   return (
@@ -145,5 +145,27 @@ export function GameRow({ g, team, go }: { g: Game; team?: string; go: (h: strin
       <span className="mid">{done ? <b><i className={lose('away')}>{g.score.away}</i>:<i className={lose('home')}>{g.score.home}</i></b> : <b>{g.time}</b>}<small>{done ? g.time + ' ' : ''}{g.venue}</small></span>
       <span className="tm"><Badge team={T(g.home)} size={28} /><b>{T(g.home).name}</b></span>
     </button></li>
+  )
+}
+
+/** 화면 위에 뜨는 판. 바깥, 닫기, Esc로 닫고 뒤 화면은 멈춘다. */
+export function Panel({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), end = useRef(close)
+  end.current = close
+  useEffect(() => {
+    const was = document.activeElement as HTMLElement | null, page = document.body.style
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return end.current()
+      if (e.key !== 'Tab' || !box.current) return
+      const all = [...box.current.querySelectorAll<HTMLElement>('button:not(:disabled),input,select,textarea')], a = all[0], z = all[all.length - 1]
+      if (e.shiftKey ? document.activeElement === a || document.activeElement === box.current : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a)?.focus() }
+    }
+    box.current?.focus(); page.overflow = 'hidden'; addEventListener('keydown', key)
+    return () => { removeEventListener('keydown', key); page.overflow = ''; was?.focus?.() }
+  }, [])
+  return (
+    <div className="veil" onClick={e => e.target === e.currentTarget && close()}>
+      <div className="panel" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}><header><h2>{title}</h2><button className="more" onClick={close}>닫기</button></header>{children}</div>
+    </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 
 const mem = new Map<string, string>()
 export function read<T>(key: string, init: T): T {
@@ -17,18 +17,19 @@ export function useTab<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, set] = useState<T>(() => (tabs.has(key) ? (tabs.get(key) as T) : init))
   return [v, x => { tabs.set(key, x); set(x) }]
 }
-/** 이 기기에 저장. Firestore를 붙일 때 이 파일만 바꾼다. */
+/** 이 기기에 저장. 서버를 붙일 때 이 파일만 바꾼다. 같은 것을 보는 화면은 함께 새로 그린다. */
+const watch = new Map<string, Set<() => void>>()
+const tell = (key: string) => watch.get(key)?.forEach(f => f())
+export function change<T>(key: string, init: T, f: T | ((p: T) => T)) { write(key, typeof f === 'function' ? (f as (p: T) => T)(read(key, init)) : f); tell(key) }
 export function useStored<T>(key: string, init: T): [T, (f: T | ((p: T) => T)) => void] {
-  const [box, setBox] = useState(() => ({ key, v: read(key, init) }))
-  const cur = box.key === key ? box.v : read(key, init)
-  const set = useCallback((f: T | ((p: T) => T)) => {
-    setBox(b => {
-      const prev = b.key === key ? b.v : read(key, init)
-      const v = typeof f === 'function' ? (f as (p: T) => T)(prev) : f
-      write(key, v)
-      return { key, v }
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const [, draw] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    const set = watch.get(key) ?? new Set<() => void>()
+    watch.set(key, set); set.add(draw)
+    const other = (e: StorageEvent) => { if (e.key === key || e.key === null) draw() }
+    addEventListener('storage', other)
+    return () => { set.delete(draw); removeEventListener('storage', other) }
   }, [key])
-  return [cur, set]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return [read(key, init), useCallback((f: T | ((p: T) => T)) => change(key, init, f), [key])]
 }

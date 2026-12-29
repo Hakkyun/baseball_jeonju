@@ -11,10 +11,9 @@ export interface Order {
   bench: Person[]; memo: string
 }
 export function makeOrder(lu: Lineup, game: Omit<Order, 'batters' | 'pitcher' | 'bench' | 'memo'>, who: (key: string) => Person | undefined, bench: Person[]): Order {
-  const dh = lu.slots.some(s => s.pos === '지명')
-  const batters = Array.from({ length: 9 }, (_, i) => { const s = lu.slots[i], p = s && who(s.key); return p ? { name: p.name, no: p.no, pos: s.pos } : null })
-  const pit = who(lu.pitcher)
-  return { ...game, batters, ...(dh ? { pitcher: pit ? { name: pit.name, no: pit.no, pos: '투수' } : null } : {}), bench, memo: lu.memo.trim() }
+    const batters = Array.from({ length: 9 }, (_, i) => { const s = lu.slots[i], p = s && who(s.key); return p ? { name: p.name, no: p.no, pos: s.pos } : null })
+  const pit = lu.pitcher ? who(lu.pitcher) : undefined
+  return { ...game, batters, ...(lu.dh ? { pitcher: pit ? { name: pit.name, no: pit.no, pos: '투수' } : null } : {}), bench, memo: lu.memo.trim() }
 }
 
 export const whenWhere = (o: Order) => `${+o.date.slice(5, 7)}월 ${+o.date.slice(8)}일 (${o.day}) ${o.time} ${o.venue}`

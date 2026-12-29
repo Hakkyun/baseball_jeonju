@@ -7,18 +7,21 @@ import { useStored } from './store'
 import { FieldMap } from './field'
 import { Badge, Card, dayOf, daysTo, GameRow, md, More, useLeague, useTeam } from './bits'
 import { type Go } from './screens'
-import { MY_KEY, nextStep, starters, stepPath, useCoach, useRoster, useWeek } from './week'
+import { useCan, useMyKey, useRoster } from './team'
+import { nextStep, starters, stepPath, useWeek } from './week'
 
-interface Memo { id: number; text: string; date: string }
+interface Memo { id: number | string; text: string; date: string }
 /** 팀 공지. 접었을 때는 늘 한 줄. 로그인이 생기면 팀이 같이 본다. */
 function Notice() {
   const l = useLeague()
   const [raw, setRaw] = useStored<unknown>('notice', []), [rawText, setText] = useStored<unknown>('notice-draft', null)
   const ok = (v: unknown): Memo[] => (Array.isArray(v) ? v.filter(m => typeof m?.text === 'string' && typeof m?.date === 'string') : [])
-  const all = ok(raw), setAll = (f: (a: Memo[]) => Memo[]) => setRaw((v: unknown) => f(ok(v))), text = typeof rawText === 'string' ? rawText : null
+  // 저절로 올라간 일정 공지는 그 경기가 남아 있는 동안만 보인다
+  const today = nowOf(l).slice(0, 10), now = (m: Memo) => typeof m.id !== 'string' || l.games.some(g => `g${g.seq}` === m.id && g.status !== 'done' && (g.date >= today || m.date === today))
+  const all = ok(raw).filter(now), setAll = (f: (a: Memo[]) => Memo[]) => setRaw((v: unknown) => f(ok(v))), text = typeof rawText === 'string' ? rawText : null
   const [open, setOpen] = useState(false)
   const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: nowOf(l).slice(0, 10) }, ...a]); setText(null) }
-  const last = all[0], coach = useCoach()
+  const last = all[0], coach = useCan()('공지')
   return (
     <section className="card note">
       <header><h2>공지</h2>{last ? <button className="one" aria-expanded={open} onClick={() => setOpen(!open)}><b>{open ? '' : last.text}</b><small>{open ? '접기' : all.length > 1 ? `외 ${all.length - 1}건` : md(last.date)}</small></button> : <span className="one none">없음</span>}{coach && <button className="more" onClick={() => setText(text ?? '')}>쓰기</button>}</header>
@@ -32,7 +35,7 @@ function Notice() {
 function Starters({ g, go }: { g?: Game; go: Go }) {
   const T = useTeam(), { by } = useRoster()
   const lu = g && starters(g), name = (k: string) => by(k)?.name ?? ''
-  const rows = lu ? [...lu.slots.map((s, i) => [String(i + 1), name(s.key)]), ...(lu.pitcher && !lu.slots.some(s => s.key === lu.pitcher) ? [['투', name(lu.pitcher)]] : [])] : []
+  const rows = lu ? [...lu.slots.map((s, i) => [String(i + 1), name(s.key)]), ...(lu.pitcher ? [['투', name(lu.pitcher)]] : [])] : []
   return (
     <Card title="최근 선발" cls="h-sp" right={g && <More onClick={() => go(`game/${g.seq}`)}>{`${md(g.date)} ${T(g[otherSide(sideOf(g, MY_TEAM)!)]).name}`}</More>}>
       {!lu ? <p className="empty">끝난 경기 없음</p> : lu.slots.every(s => !s.key || s.pos) ? <FieldMap small lu={lu} name={name} /> : <ol className="nine">{rows.map(([n, who]) => <li key={n}><i>{n}</i><b>{who}</b></li>)}</ol>}
@@ -41,18 +44,18 @@ function Starters({ g, go }: { g?: Game; go: Go }) {
 }
 
 export function Home({ go }: { go: Go }) {
-  const l = useLeague(), T = useTeam()
+  const l = useLeague(), T = useTeam(), MY_KEY = useMyKey()
   const table = useMemo(() => standings(l), [l]), mine = l.games.filter(g => sideOf(g, MY_TEAM)).sort(cmpGame)
   const ahead = mine.filter(g => g.status !== 'done' && g.date >= l.today), next = ahead[0]
   const recent = mine.filter(g => g.status === 'done').reverse()
   const my = table.find(s => s.team === MY_TEAM)!
   const bats = useMemo(() => batting(l.games, MY_TEAM), [l]), pits = useMemo(() => pitching(l.games, MY_TEAM), [l])
   const b = bats.find(x => x.key === MY_KEY), p = pits.find(x => x.key === MY_KEY)
-  const opp = next && next[otherSide(sideOf(next, MY_TEAM)!)], os = opp && table.find(s => s.team === opp)
+  const opp = next && next[otherSide(sideOf(next, MY_TEAM)!)], outside = !!opp && !table.some(s => s.team === opp)
   const vs = { 승: 0, 패: 0, 무: 0 }
   if (opp) recent.filter(g => sideOf(g, opp)).forEach(g => vs[resultOf(g, MY_TEAM)!]++)
   const met = (['승', '패', '무'] as const).filter(r => vs[r]).map(r => vs[r] + r).join(' ')
-  const w = useWeek(next), coach = useCoach(), toMe = 'player/' + encodeURIComponent(MY_KEY)
+  const w = useWeek(next), can = useCan(), coach = can('라인업'), toMe = 'player/' + encodeURIComponent(MY_KEY)
   const left = next ? daysTo(l.today, next.date) : 0
   const from = Math.max(0, Math.min(table.indexOf(my) - 2, table.length - 5))
   const lead = useMemo(() => {
@@ -68,19 +71,20 @@ export function Home({ go }: { go: Go }) {
   }, [l, bats, pits])
   if (!my) return <Card><p className="empty">팀 기록 없음</p></Card>
   const long = (n: string) => ([...n].reduce((a, c) => a + (c > '\u1100' ? 2 : 1), 0) > 18 ? 'long' : '')
-  const side = (id: string, light?: boolean) => { const s = table.find(x => x.team === id)!; return <div><Badge team={T(id)} size={60} light={light} /><b className={long(T(id).name)} title={T(id).name}>{T(id).name}</b><span>{s.g ? `${s.rank}위` : '경기 전'}</span></div> }
+  const off = next?.status === 'off', after = ahead.find(g => g.status !== 'off')
+  const side = (id: string, light?: boolean) => { const s = table.find(x => x.team === id); return <div><Badge team={T(id)} size={60} light={light} /><b className={long(T(id).name)} title={T(id).name}>{T(id).name}</b><span>{!s ? '리그 밖' : s.g ? `${s.rank}위` : '경기 전'}</span></div> }
   return (
     <div className="home">
-      {next && opp && os ? <section className="hero next">
-        <h2>다음 경기</h2>
-        <div className="vsr">{side(MY_TEAM, true)}<strong className="dday">{left === 0 ? '오늘' : `D-${left}`}</strong>{side(opp)}</div>
-        <p><b>{+next.date.slice(5, 7)}월 {+next.date.slice(8)}일 {dayOf(next.date)}요일 {next.time}</b><span>{next.venue}{met && <i>올해 맞대결 {met}</i>}</span></p>
-        <div className="btns"><button className="pri" onClick={() => go(stepPath(next.seq, nextStep(w, coach)))}>{nextStep(w, coach)}</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
+      {next && opp ? <section className="hero next">
+        <h2>{off ? '취소된 경기' : '다음 경기'}</h2>
+        <div className="vsr">{side(MY_TEAM, true)}<strong className="dday">{off ? '취소' : left === 0 ? '오늘' : `D-${left}`}</strong>{side(opp)}</div>
+        <p><b>{+next.date.slice(5, 7)}월 {+next.date.slice(8)}일 {dayOf(next.date)}요일 {next.time}</b><span>{off ? next.why : next.venue}{!off && met && <i>올해 맞대결 {met}</i>}</span></p>
+        <div className="btns">{off ? <><button className="pri" onClick={() => go(`game/${next.seq}`)}>{can('경기') ? '새 날짜 잡기' : '경기 보기'}</button><button disabled={!after} onClick={() => after && go(`lineup/${after.seq}`)}>다음 경기</button></> : <><button className="pri" onClick={() => go(stepPath(next.seq, nextStep(w, coach)))}>{nextStep(w, coach)}</button>{outside ? <button onClick={() => go(`game/${next.seq}`)}>경기 보기</button> : <button onClick={() => go(`scout/${opp}`)}>상대 보기</button>}</>}</div>
       </section> : <section className="hero next">
         <h2>{l.season} 시즌</h2>
         <div className="fin"><Badge team={T(MY_TEAM)} size={60} light /><strong>{my.g ? `${my.rank}위` : '경기 전'}</strong></div>
         <p><b>{my.w}승 {my.l}패 {my.d}무, 승점 {my.pts}</b><span>득점 {my.rs}<i>실점 {my.ra}</i></span></p>
-        <div className="btns"><button className="pri" onClick={() => go('standings')}>순위 보기</button><button onClick={() => go('games')}>경기 보기</button></div>
+        <div className="btns">{can('경기') && !mine.length ? <button className="pri" onClick={() => go('games/남은 경기')}>경기 넣기</button> : <button className="pri" onClick={() => go('standings')}>순위 보기</button>}<button onClick={() => go('games')}>경기 보기</button></div>
       </section>}
       <Notice />
       <Card title="내 기록" cls="h-me" right={<More onClick={() => go(toMe)} />}>
