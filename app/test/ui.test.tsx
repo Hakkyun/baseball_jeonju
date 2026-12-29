@@ -60,7 +60,7 @@ it('주소를 못 바꾸는 창에서도 오가고 돌아온다', () => {
 })
 /** 라인업을 열고, 투표 전이면 모두 참석으로 두고 타순으로 간다 */
 const openLineup = (start = 'lineup', league = l) => { render(<App league={league} start={start} />); toOrder() }
-const toOrder = () => { if (screen.getByRole('tab', { name: '투표' }).getAttribute('aria-selected') === 'true') { if (screen.queryByRole('button', { name: '모두 참석' })) click('모두 참석'); click('타순 짜기') } }
+const toOrder = () => { if (screen.getByRole('tab', { name: '투표' }).getAttribute('aria-selected') === 'true') { if (screen.queryByRole('button', { name: /^(모두|나머지) 참석$/ })) click(/^(모두|나머지) 참석$/); click('타순 짜기') } }
 it('시즌 시작 전에도 열리고 첫 경기 라인업을 짤 수 있다', () => {
   const z = sampleLeague(202, 0)
   for (const h of ['', 'squad', 'games', 'standings', 'me', 'scout/bd']) { render(<App league={z} start={h} />); expect(document.querySelector('.m')).toBeNull(); cleanup() }
@@ -250,8 +250,9 @@ it('투표에서 참석한 사람만 타순 후보가 되고 불참으로 바뀌
   fireEvent.click(screen.getByRole('tab', { name: '타순' }))
   expect(screen.getByRole('status').textContent).toContain(`${nm} 투표 안 함`)
   fireEvent.click(screen.getByRole('tab', { name: '투표' }))
-  click('모두 참석')
-  expect(document.querySelectorAll('.att .on')).toHaveLength(total)
+  click('나머지 참석')
+  expect(document.querySelectorAll('.att .on')).toHaveLength(total - 1)
+  expect(document.querySelectorAll('.att .no-go')).toHaveLength(1)
   click('모두 지우기')
   expect(document.querySelectorAll('.att .on, .att .no-go')).toHaveLength(0)
   localStorage.clear()
@@ -271,6 +272,17 @@ it('투수가 불참으로 바뀌어도 이름이 남고 알려 준다', () => {
   expect(screen.getByRole('status').textContent).toBe(`${b[9].name} 불참`)
   localStorage.clear()
 })
+it('명단에서 빠진 선수는 이름이 남고 알려 준다. 깨진 저장도 열린다', () => {
+  const seq = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0].seq
+  localStorage.setItem(`lineup-${seq}`, JSON.stringify({ gameSeq: seq, slots: [{ key: 'rs|옛선수|99', pos: '포수' }], pitcher: '' }))
+  render(<App start="lineup" />)
+  expect(screen.getByRole('status').textContent).toMatch(/^옛선수 명단에 없음, /)
+  click('저장하고 출력')
+  expect(screen.getAllByRole('row')[1].textContent).toBe('199옛선수포수')
+  cleanup()
+  for (const v of ['null', '{}', '[]', '{"slots":[null,1]}', '깨짐']) { localStorage.setItem(`lineup-${seq}`, v); localStorage.setItem(`attend-${seq}`, v); render(<App start="lineup" />); expect(h1()).toBe('라인업'); cleanup(); render(<App start={`game/${seq}`} />); expect(h1()).toBe('경기'); cleanup() }
+  localStorage.clear()
+})
 it('출력: 팀 공유용은 엑셀로 저장하고 제출용은 양식을 기다린다', async () => {
   openLineup()
   for (let i = 0; i < 9; i++) fireEvent.click(document.querySelector('.pool button')!)
@@ -283,6 +295,15 @@ it('출력: 팀 공유용은 엑셀로 저장하고 제출용은 양식을 기�
   const { filename, data } = save.mock.calls[0][0]
   expect(filename).toMatch(/^Rising Star 오더 \d{4}-\d\d-\d\d .+\.xlsx$/)
   expect(data.size).toBeGreaterThan(2000)
+  // 저장하는 동안 다시 눌러도 한 번만 묻는다
+  let done = (_: unknown) => {}
+  save.mockImplementationOnce(() => new Promise(r => { done = r as typeof done }))
+  click('엑셀 저장')
+  expect(screen.queryByText('저장됨')).toBeNull()
+  click('저장 중')
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+  done({ status: 'saved' })
+  expect(await screen.findByText('저장됨')).toBeTruthy()
   save.mockImplementationOnce(() => Promise.reject({ code: 'unavailable' }))
   click('엑셀 저장')
   expect(await screen.findByText('여기서는 파일을 저장할 수 없음')).toBeTruthy()

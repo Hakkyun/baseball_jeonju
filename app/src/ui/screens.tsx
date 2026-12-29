@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import type { BatLine, PitLine, Side } from '../core/types'
 import { batting, cmpGame, doneGames, f2, f3, gbText, ip, otherSide, pitching, playerKey, playerLog, resultOf, sideOf, standings, threats, type BatSum, type PitSum, type PlayerLog, type Standing } from '../core/stats'
 import { ME, MY_TEAM } from '../core/sample'
-import type { Lineup as Saved } from '../core/lineup'
+import { toLineup } from '../core/lineup'
 import { read, useTab } from './store'
 import { Field } from './lineup'
 import { Badge, Card, Pick, Shield, dayOf, Form, GameRow, Kpis, md, More, Res, Row, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
@@ -151,9 +151,9 @@ export function Games({ go }: { go: Go }) {
 
 /** 저장해 둔 라인업. 남은 경기 화면에서 본다. */
 function SavedLineup({ seq, go }: { seq: number; go: Go }) {
-  const lu = read<Saved | null>(`lineup-${seq}`, null)
+  const lu = toLineup(read<unknown>(`lineup-${seq}`, null), seq)
   const person = (k: string) => { const [, name, no] = k.split('|'); return { name, no } }
-  if (!lu?.slots.length) return null
+  if (!lu.slots.length) return null
   const pitcher = lu.slots.some(s => s.pos === '지명') ? lu.pitcher : ''
   return (
     <div className="grid saved"><Card title="라인업" right={<More onClick={() => go(`lineup/${seq}`)}>고치기</More>}>

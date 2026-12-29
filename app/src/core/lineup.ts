@@ -4,6 +4,11 @@ export interface Slot { key: string; pos: Position | '' }
 export interface Lineup { gameSeq: number; slots: Slot[]; pitcher: string; bench: string[]; memo: string }
 
 export const emptyLineup = (gameSeq: number): Lineup => ({ gameSeq, slots: [], pitcher: '', bench: [], memo: '' })
+/** 저장된 것이 비거나 깨져 있어도 화면이 멈추지 않게 */
+export function toLineup(raw: unknown, gameSeq: number): Lineup {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Lineup>
+  return { ...emptyLineup(gameSeq), slots: Array.isArray(r.slots) ? r.slots.filter(s => typeof s?.key === 'string').map(s => ({ key: s.key, pos: POSITIONS.includes(s.pos as Position) ? s.pos : '' })) : [], pitcher: typeof r.pitcher === 'string' ? r.pitcher : '', memo: typeof r.memo === 'string' ? r.memo : '' }
+}
 
 /** 지명타자가 있으면 투수는 타순 밖에 따로 적는다 */
 export function checkLineup(l: Lineup): string[] {

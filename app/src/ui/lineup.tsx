@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { batting, cmpGame, f3, otherSide, playerKey, sideOf } from '../core/stats'
-import { checkLineup, emptyLineup, POSITIONS, type Lineup as L, type Position } from '../core/lineup'
+import { checkLineup, emptyLineup, POSITIONS, toLineup, type Lineup as L, type Position } from '../core/lineup'
 import { LEAGUE_FORM, makeOrder, orderText, TEAM_FORM, whenWhere, type Form } from '../core/order'
 import { nextVote, toVotes, type Votes } from '../core/vote'
 import { MY_TEAM } from '../core/sample'
 import { Badge, Card, Pick, Tabs, dayOf, md, useLeague, useTeam } from './bits'
-import { saveFile } from './save'
+import { saveFile, warmSave } from './save'
 import { useStored } from './store'
 
 const Ic = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -41,13 +41,16 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const l = useLeague(), T = useTeam()
   const ahead = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done').sort(cmpGame)
   const g = l.games.find(x => x.seq === seq && sideOf(x, MY_TEAM)) ?? ahead[0]
-  const [lu, setLu] = useStored<L>(`lineup-${g?.seq ?? 0}`, emptyLineup(g?.seq ?? 0))
+  const seqNo = g?.seq ?? 0
+  const [box, setBox] = useStored<unknown>(`lineup-${seqNo}`, null)
+  const lu = toLineup(box, seqNo), setLu = (f: L | ((p: L) => L)) => setBox((v: unknown) => (typeof f === 'function' ? f(toLineup(v, seqNo)) : f))
   const [raw, setRaw] = useStored<unknown>(`attend-${g?.seq ?? 0}`, {})
   const votes = toVotes(raw), setVotes = (f: (v: Votes) => Votes) => setRaw((v: unknown) => f(toVotes(v)))
   // 투표도 라인업도 없으면 투표부터
   const [step, setStep] = useState<(typeof STEP)[number]>(() => (Object.values(votes).includes('O') || lu.slots.length ? '타순' : '투표'))
   const [copied, setCopied] = useState('')
-  const [saved, setSaved] = useState('')
+  const [saved, setSaved] = useState(''), [busy, setBusy] = useState(false)
+  const to = (s: (typeof STEP)[number]) => { setStep(s); setCopied(''); setSaved(''); if (s === '출력') warmSave() }
   if (!g) return <Card><p className="empty">남은 경기 없음</p></Card>
   const roster = batting(l.games, MY_TEAM).sort((a, b) => b.pa - a.pa)
   // 타석이 없는 투수도 명단에 넣는다
@@ -55,16 +58,18 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
     .filter(p => !roster.some(r => r.name === p.name && r.no === p.no)).map(p => ({ key: playerKey(MY_TEAM, p), name: p.name, no: p.no, pos: '투수', avg: null }))
   const seen = [...roster.map(r => ({ key: r.key, name: r.name, no: r.no, pos: r.pos, avg: r.avg })), ...extra]
   const all = [...seen, ...(l.roster ?? []).map(p => ({ ...p, key: playerKey(MY_TEAM, p), avg: null })).filter(p => !seen.some(x => x.key === p.key))]
-  const by = (k: string) => all.find(r => r.key === k)
+  // 명단에서 빠진 사람도 이름은 남긴다 (열쇠는 팀|이름|번호)
+  const known = (k: string) => all.some(r => r.key === k)
+  const by = (k: string) => { const [, name, no = ''] = k.split('|'); return all.find(r => r.key === k) ?? (name ? { key: k, name, no, pos: '', avg: null } : undefined) }
   const opp = g[otherSide(sideOf(g, MY_TEAM)!)]
   const slots = lu.slots
   const dh = slots.some(s => s.pos === '지명')
   const inOrder = (k: string) => slots.some(s => s.key === k)
-  const came = all.filter(r => votes[r.key] === 'O'), out = all.filter(r => votes[r.key] === 'X').length
+  const came = all.filter(r => votes[r.key] === 'O'), out = all.filter(r => votes[r.key] === 'X').length, left = all.length - came.length - out
   const rest = came.filter(r => !inOrder(r.key) && !(dh && lu.pitcher === r.key))
   const used = [...slots.map(s => s.key), ...(dh && lu.pitcher ? [lu.pitcher] : [])]
-  const missing = (say: string, f: (k: string) => boolean) => { const n = [...new Set(used)].filter(f).map(k => by(k)?.name ?? k.split('|')[1]); return n.length ? [n.length > 3 ? `${say} ${n.length}명` : `${n.join(', ')} ${say}`] : [] }
-  const problems = [...missing('불참', k => votes[k] === 'X'), ...missing('투표 안 함', k => !votes[k]), ...checkLineup(lu)]
+  const missing = (say: string, f: (k: string) => boolean) => { const n = [...new Set(used)].filter(f).map(k => by(k)?.name ?? k); return n.length ? [n.length > 3 ? `${say} ${n.length}명` : `${n.join(', ')} ${say}`] : [] }
+  const problems = [...missing('명단에 없음', k => !known(k)), ...missing('불참', k => known(k) && votes[k] === 'X'), ...missing('투표 안 함', k => known(k) && !votes[k]), ...checkLineup(lu)]
   const add = (k: string) => setLu(p => {
     if (p.slots.length >= 9 || p.slots.some(s => s.key === k)) return p
     const want = by(k)!.pos as Position
@@ -77,21 +82,21 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const order = makeOrder(lu, { team: T(MY_TEAM).name, opponent: T(opp).name, home: g.home === MY_TEAM, date: g.date, day: dayOf(g.date), time: g.time, venue: g.venue }, by, rest.map(r => ({ name: r.name, no: r.no, pos: r.pos })))
   const copy = () => { const t = orderText(order); (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => setCopied('복사됨'), () => setCopied(t)) }
 
-  const save = (f: Form) => void saveFile(f.file(order), f.make(order)).then(setSaved, () => setSaved('저장 안 됨'))
+  const save = (f: Form) => { if (busy) return; setBusy(true); setSaved(''); saveFile(f.file(order), f.make(order)).then(setSaved, () => setSaved('저장 안 됨')).finally(() => setBusy(false)) }
   const check = <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(', ') : '9명 완료'}</p>
 
   const head = (
     <>
       <div className="bar noprint"><Pick aria-label="경기" value={g.seq} onChange={e => go(`lineup/${e.target.value}`)}>{(ahead.includes(g) ? ahead : [g, ...ahead]).map(x => <option key={x.seq} value={x.seq}>{md(x.date)} ({dayOf(x.date)}) {x.time} {T(x[otherSide(sideOf(x, MY_TEAM)!)]).name}</option>)}</Pick><button className="ghost" onClick={() => go(`scout/${opp}`)}><Badge team={T(opp)} size={26} />상대 보기</button></div>
-      <div className="bar noprint"><Tabs items={STEP} value={step} onChange={x => { setStep(x); setCopied(''); setSaved('') }} /></div>
+      <div className="bar noprint"><Tabs items={STEP} value={step} onChange={to} /></div>
     </>
   )
   if (step === '투표') return (
     <div>{head}
-      <Card title="참석 투표" right={<span className="acts"><span className="cnt">참석 {came.length}, 불참 {out}</span><button className="more" onClick={() => setVotes(() => (came.length === all.length ? {} : Object.fromEntries(all.map(r => [r.key, 'O' as const]))))}>{came.length === all.length ? '모두 지우기' : '모두 참석'}</button></span>}>
+      <Card title="참석 투표" right={<span className="acts"><span className="cnt">참석 {came.length}, 불참 {out}</span><button className="more" onClick={() => setVotes(v => (left ? { ...Object.fromEntries(all.map(r => [r.key, 'O' as const])), ...v } : {}))}>{!left ? '모두 지우기' : left < all.length ? '나머지 참석' : '모두 참석'}</button></span>}>
         <div className="pool att">{all.map(r => { const v = votes[r.key]; return <button key={r.key} className={v === 'O' ? 'on' : v === 'X' ? 'no-go' : ''} aria-label={`${r.name} ${v === 'O' ? '참석' : v === 'X' ? '불참' : '투표 안 함'}`} onClick={() => setVotes(p => nextVote(p, r.key))}><b>{r.name}</b><small>{v === 'O' ? '참석' : v === 'X' ? '불참' : `${r.pos} ${r.no}`}</small></button> })}</div>
       </Card>
-      <div className="btns"><button className="pri" disabled={!came.length} onClick={() => setStep('타순')}>타순 짜기</button></div>
+      <div className="btns"><button className="pri" disabled={!came.length} onClick={() => to('타순')}>타순 짜기</button></div>
     </div>
   )
   if (step === '출력') return (
@@ -108,11 +113,11 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
         <p className="bn"><b>후보</b> {rest.map(r => `${r.name}(${r.no})`).join('  ') || '없음'}</p>
         {order.memo && <p className="bn"><b>메모</b> {order.memo}</p>}
       </div>
-      <div className="btns noprint"><button className="pri" disabled={!slots.length} onClick={() => save(TEAM_FORM)}>엑셀 저장</button><button disabled={!slots.length} onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}</div>
+      <div className="btns noprint"><button className="pri" disabled={!slots.length || busy} onClick={() => save(TEAM_FORM)}>{busy ? '저장 중' : '엑셀 저장'}</button><button disabled={!slots.length} onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}</div>
       {saved && <p className="cnt noprint" role="status">{saved}</p>}
       {copied && <pre className="cp noprint" role="status">{copied}</pre>}
     </Card>
-    <Card title="상대팀 제출용" cls="noprint">{LEAGUE_FORM ? <div className="btns"><button className="pri" disabled={!slots.length} onClick={() => save(LEAGUE_FORM!)}>엑셀 저장</button></div> : <p className="empty">리그 양식 준비 중</p>}</Card></div></div></div>
+    <Card title="상대팀 제출용" cls="noprint">{LEAGUE_FORM ? <div className="btns"><button className="pri" disabled={!slots.length || busy} onClick={() => save(LEAGUE_FORM!)}>엑셀 저장</button></div> : <p className="empty">리그 양식 준비 중</p>}</Card></div></div></div>
   )
   return (
     <div>
@@ -127,7 +132,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
               <button aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}><Ic d="M8 13V3M4 7l4-4 4 4" /></button><button aria-label="아래로" disabled={i === slots.length - 1} onClick={() => move(i, 1)}><Ic d="M8 3v10M4 9l4 4 4-4" /></button><button aria-label="빼기" onClick={() => drop(i)}><Ic d="m4 4 8 8M12 4l-8 8" /></button>
             </> : null}</li>
           })}
-            {dh && <li><i>투</i><span><b>투수</b></span><Pick aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{all.filter(r => r.key === lu.pitcher || (votes[r.key] === 'O' && !inOrder(r.key))).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</Pick></li>}
+            {dh && <li><i>투</i><span><b>투수</b></span><Pick aria-label="투수" className="wide" value={lu.pitcher} onChange={e => setLu(p => ({ ...p, pitcher: e.target.value }))}><option value="">고르기</option>{lu.pitcher && !known(lu.pitcher) && <option value={lu.pitcher}>{by(lu.pitcher)?.name}</option>}{all.filter(r => r.key === lu.pitcher || (votes[r.key] === 'O' && !inOrder(r.key))).map(r => <option key={r.key} value={r.key}>{r.name} ({r.no})</option>)}</Pick></li>}
           </ol>
           {check}
         </Card>
@@ -140,7 +145,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
           <Card title="메모" cls="memo"><textarea aria-label="메모" rows={2} value={lu.memo} onChange={e => setLu(p => ({ ...p, memo: e.target.value }))} /></Card>
         </div>
       </div>
-      <div className="btns"><button className="pri" disabled={!slots.length} onClick={() => setStep('출력')}>저장하고 출력</button></div>
+      <div className="btns"><button className="pri" disabled={!slots.length} onClick={() => to('출력')}>저장하고 출력</button></div>
     </div>
   )
 }
