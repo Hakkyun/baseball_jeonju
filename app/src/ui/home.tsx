@@ -6,13 +6,14 @@ import { useStored } from './store'
 import { FieldMap } from './field'
 import { Badge, Card, dayOf, daysTo, GameRow, md, More, useLeague, useTeam } from './bits'
 import { type Go } from './screens'
-import { MY_KEY, nextStep, starters, useCoach, useRoster, useWeek } from './week'
+import { MY_KEY, nextStep, starters, stepPath, useCoach, useRoster, useWeek } from './week'
 
 interface Memo { id: number; text: string; date: string }
 /** 팀 공지. 접었을 때는 늘 한 줄. 로그인이 생기면 팀이 같이 본다. */
 function Notice() {
-  const [all, setAll] = useStored<Memo[]>('notice', [])
-  const [text, setText] = useStored<string | null>('notice-draft', null)
+  const [raw, setRaw] = useStored<unknown>('notice', []), [rawText, setText] = useStored<unknown>('notice-draft', null)
+  const ok = (v: unknown): Memo[] => (Array.isArray(v) ? v.filter(m => typeof m?.text === 'string' && typeof m?.date === 'string') : [])
+  const all = ok(raw), setAll = (f: (a: Memo[]) => Memo[]) => setRaw((v: unknown) => f(ok(v))), text = typeof rawText === 'string' ? rawText : null
   const [open, setOpen] = useState(false)
   const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: new Date().toISOString().slice(0, 10) }, ...a]); setText(null) }
   const last = all[0], coach = useCoach()
@@ -32,7 +33,7 @@ function Starters({ g, go }: { g?: Game; go: Go }) {
   const rows = lu ? [...lu.slots.map((s, i) => [String(i + 1), name(s.key)]), ...(lu.pitcher && !lu.slots.some(s => s.key === lu.pitcher) ? [['투', name(lu.pitcher)]] : [])] : []
   return (
     <Card title="최근 선발" cls="h-sp" right={g && <More onClick={() => go(`game/${g.seq}`)}>{`${md(g.date)} ${T(g[otherSide(sideOf(g, MY_TEAM)!)]).name}`}</More>}>
-      {!lu ? <p className="empty">끝난 경기 없음</p> : lu.slots.some(s => s.key && s.pos) ? <FieldMap small lu={lu} name={name} /> : <ol className="nine">{rows.map(([n, who]) => <li key={n}><i>{n}</i><b>{who}</b></li>)}</ol>}
+      {!lu ? <p className="empty">끝난 경기 없음</p> : lu.slots.every(s => !s.key || s.pos) ? <FieldMap small lu={lu} name={name} /> : <ol className="nine">{rows.map(([n, who]) => <li key={n}><i>{n}</i><b>{who}</b></li>)}</ol>}
     </Card>
   )
 }
@@ -72,7 +73,7 @@ export function Home({ go }: { go: Go }) {
         <h2>다음 경기</h2>
         <div className="vsr">{side(MY_TEAM, true)}<strong className="dday">{left === 0 ? '오늘' : `D-${left}`}</strong>{side(opp)}</div>
         <p><b>{+next.date.slice(5, 7)}월 {+next.date.slice(8)}일 {dayOf(next.date)}요일 {next.time}</b><span>{next.venue}{met && <i>올해 맞대결 {met}</i>}</span></p>
-        <div className="btns"><button className="pri" onClick={() => go(`lineup/${next.seq}`)}>{nextStep(w, coach)}</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
+        <div className="btns"><button className="pri" onClick={() => go(stepPath(next.seq, nextStep(w, coach)))}>{nextStep(w, coach)}</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
       </section> : <section className="hero next">
         <h2>{l.season} 시즌</h2>
         <div className="fin"><Badge team={T(MY_TEAM)} size={60} light /><strong>{my.g ? `${my.rank}위` : '경기 전'}</strong></div>

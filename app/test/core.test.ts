@@ -100,7 +100,7 @@ describe('라인업', () => {
 describe('오더 엑셀', () => {
   const who = (k: string) => (k ? { name: k, no: k === '가' ? '07' : '10', pos: '투수' } : undefined)
   const game = { team: 'Rising Star', opponent: '만루<클럽>', home: true, date: '2026-07-05', day: '일', time: '14:00', venue: '진안야구장' }
-  const lu = { gameSeq: 1, slots: [{ key: '가', pos: '지명' as const }, { key: '=나&', pos: '포수' as const }], pitcher: '다', bench: [], memo: '메모\n둘째 줄' }
+  const lu = { gameSeq: 1, slots: [{ key: '가', pos: '지명' as const }, { key: '=나&', pos: '포수' as const }], pitcher: '다', memo: '메모\n둘째 줄' }
   it('아홉 자리와 투수를 담고 글자 복사와 내용이 같다', () => {
     const o = makeOrder(lu, game, who, [])
     expect(o.batters).toHaveLength(9)
@@ -146,15 +146,18 @@ describe('투표 여닫기', () => {
     }
   })
   it('감독이 손으로 여닫아도 경기가 시작하면 닫힌다', () => {
-    expect(voteState(g, '2026-07-02T10:00', 'closed')).toBe('closed')
-    expect(voteState(g, '2026-07-04T10:00', 'open')).toBe('open')
-    expect(voteState(g, '2026-07-05T14:00', 'open')).toBe('closed')
-    expect(voteState({ ...g, status: 'done' }, '2026-07-02T10:00', 'open')).toBe('closed')
+    expect(voteState(g, '2026-07-02T10:00', { to: 'closed', at: '2026-07-01T10:00' })).toBe('closed')
+    const early = { to: 'open' as const, at: '2026-07-01T10:00' }, late = { to: 'open' as const, at: '2026-07-04T09:00' }
+    expect(voteState(g, '2026-07-03T10:00', early)).toBe('open')
+    expect(voteState(g, '2026-07-04T10:00', early)).toBe('closed')
+    expect(voteState(g, '2026-07-04T10:00', late)).toBe('open')
+    expect(voteState(g, '2026-07-05T14:00', late)).toBe('closed')
+    expect(voteState({ ...g, status: 'done' }, '2026-07-02T10:00', { to: 'open', at: '2026-07-01T10:00' })).toBe('closed')
   })
 })
 it('지난 라인업에서 못 오는 사람의 자리는 수비만 남긴다', () => {
-  const from = { gameSeq: 1, slots: [{ key: 'a', pos: '투수' as const }, { key: 'b', pos: '포수' as const }], pitcher: '', bench: ['z'], memo: '지난 메모' }
-  expect(reuse(from, 2, k => k === 'a')).toEqual({ gameSeq: 2, slots: [{ key: 'a', pos: '투수' }, { key: '', pos: '포수' }], pitcher: '', bench: [], memo: '' })
+  const from = { gameSeq: 1, slots: [{ key: 'a', pos: '투수' as const }, { key: 'b', pos: '포수' as const }], pitcher: '', memo: '지난 메모' }
+  expect(reuse(from, 2, k => k === 'a')).toEqual({ gameSeq: 2, slots: [{ key: 'a', pos: '투수' }, { key: '', pos: '포수' }], pitcher: '', memo: '' })
   expect(checkLineup(reuse(from, 2, k => k === 'a'))[0]).toBe('타순 8자리 비어 있음')
 })
 it('긴 이름은 칸 안에 들어오게 줄인다', () => {

@@ -4,7 +4,7 @@ import { batting, cmpGame, doneGames, f2, f3, gbText, ip, otherSide, pitching, p
 import { MY_TEAM } from '../core/sample'
 import { useTab } from './store'
 import { Field } from './field'
-import { MY_KEY, nextStep, useCoach, useRoster, useWeek, type Week } from './week'
+import { MY_KEY, nextStep, stepPath, useCoach, useRoster, useWeek, type Week } from './week'
 import { Badge, Card, Pick, Shield, dayOf, Form, GameRow, Kpis, md, More, Res, Row, Scroll, StatTable, Tabs, useLeague, useTeam, type Col } from './bits'
 
 export type Go = (hash: string) => void
@@ -148,16 +148,16 @@ export function Games({ go }: { go: Go }) {
   )
 }
 
-/** 확정한 라인업. 남은 경기 화면에서 누구나 본다. */
-function SavedLineup({ seq, w, go }: { seq: number; w: Week; go: Go }) {
+/** 확정한 라인업. 경기 화면에서 누구나 보고, 끝난 뒤에도 남는다. */
+function SavedLineup({ seq, w, go, done }: { seq: number; w: Week; go: Go; done: boolean }) {
   const { by } = useRoster(), coach = useCoach(), lu = w.final
   if (!lu) return null
   const dh = lu.slots.some(s => s.pos === '지명'), pitcher = dh ? by(lu.pitcher) : undefined
   return (
-    <div className="grid saved"><Card title="라인업" right={coach && <More onClick={() => go(`lineup/${seq}`)}>고치기</More>}>
+    <div className="grid saved"><Card title="라인업" right={coach && !done && <More onClick={() => go(`lineup/${seq}`)}>고치기</More>}>
       <ol className="mini">{lu.slots.map((s, i) => { const p = by(s.key); return p && <li key={s.key}><button onClick={() => go('player/' + encodeURIComponent(s.key))}><i>{i + 1}</i><b>{p.name}</b><small>{p.no}</small><em className="ps">{s.pos}</em></button></li> })}
         {pitcher && <li><button onClick={() => go('player/' + encodeURIComponent(pitcher.key) + '/투구')}><i /><b>{pitcher.name}</b><small>{pitcher.no}</small><em className="ps">투수</em></button></li>}</ol>
-    </Card><Field lu={{ ...lu, pitcher: dh ? lu.pitcher : '' }} name={k => by(k)?.name ?? ''} /></div>
+    </Card><Field lu={lu} name={k => by(k)?.name ?? ''} /></div>
   )
 }
 
@@ -189,11 +189,10 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
         <h2>{done ? '경기완료' : g.status === 'playing' ? '경기중' : '경기전'}</h2>
         <div className="vsr">{sides.map((s, i) => <Fragment key={s}>{i === 1 && <strong>{done ? <><i className={dim(sides[0])}>{g.score[sides[0]]}</i>:<i className={dim(sides[1])}>{g.score[sides[1]]}</i></> : g.time}</strong>}<div><Badge team={T(g[s])} size={60} light={g[s] === MY_TEAM} /><b title={T(g[s]).name}>{T(g[s]).name}</b><span>{s === 'home' ? '홈' : '원정'}</span></div></Fragment>)}</div>
         <p><b>{+g.date.slice(5, 7)}월 {+g.date.slice(8)}일 {dayOf(g.date)}요일{done ? ' ' + g.time : ''}</b><span>{g.venue}</span></p>
-        {!done && <div className="btns">{sideOf(g, MY_TEAM) && <button className="pri" onClick={() => go(`lineup/${g.seq}`)}>{nextStep(w, coach)}</button>}<button onClick={() => go(`scout/${g[sides[1]]}`)}>{sideOf(g, MY_TEAM) ? '상대' : T(g[sides[1]]).name} 보기</button></div>}
+        {!done && <div className="btns">{sideOf(g, MY_TEAM) && <button className="pri" onClick={() => go(stepPath(g.seq, nextStep(w, coach)))}>{nextStep(w, coach)}</button>}<button onClick={() => go(`scout/${g[sides[1]]}`)}>{sideOf(g, MY_TEAM) ? '상대' : T(g[sides[1]]).name} 보기</button></div>}
       </section>
       {done && <Card flush><Scroll><table className="inn"><thead><tr><th />{Array.from({ length: n }, (_, i) => <th key={i}>{i + 1}</th>)}<th className="tot">점수</th><th className="tot">안타</th></tr></thead>
           <tbody>{(['away', 'home'] as Side[]).map(s => <tr key={s}><td>{T(g[s]).name}</td>{Array.from({ length: n }, (_, i) => <td key={i}>{g.innings[s][i] ?? '-'}</td>)}<td className="tot">{g.score[s]}</td><td className="tot">{hits(s)}</td></tr>)}</tbody></table></Scroll></Card>}</div>
-      {!done && sideOf(g, MY_TEAM) && <SavedLineup seq={g.seq} w={w} go={go} />}
       {done && <>
         <div className="bar"><Tabs items={['타자', '투수'] as const} value={k} onChange={setK} /></div>
         <div className={'grid teams' + (k === '투수' ? ' pit' : '')}>{sides.map(s => (
@@ -204,6 +203,7 @@ export function BoxScore({ seq, go }: { seq: number; go: Go }) {
           </Card>
         ))}</div>
       </>}
+      {sideOf(g, MY_TEAM) && <SavedLineup seq={g.seq} w={w} go={go} done={done} />}
     </div>
   )
 }

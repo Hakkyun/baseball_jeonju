@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cmpGame, f3, otherSide, sideOf } from '../core/stats'
-import { checkLineup, emptyLineup, POSITIONS, type Position } from '../core/lineup'
+import { checkLineup, clean, emptyLineup, POSITIONS, type Position } from '../core/lineup'
 import { LEAGUE_FORM, orderText, TEAM_FORM, whenWhere, type Form, type Order } from '../core/order'
 import { nextVote, VOTE_NAME, type Vote } from '../core/vote'
 import { MY_TEAM } from '../core/sample'
@@ -21,7 +21,7 @@ function Ballot({ w, all, coach, onNext }: { w: Week; all: Mate[]; coach: boolea
   const none = all.filter(r => !w.votes[r.key])
   const shown = coach ? all : ORDER.flatMap(v => all.filter(r => w.votes[r.key] === v))
   return (
-    <div>
+    <>
       <Card title="내 투표" right={<span className="cnt">{w.when}</span>}>
         <div className="seg vote">{ORDER.map(v => <button key={v} aria-pressed={w.mine === v} disabled={w.state !== 'open'} className={w.mine === v ? 'on ' + (v === '?' ? 'T' : v) : ''} onClick={() => w.vote(v)}>{VOTE_NAME[v]}</button>)}</div>
       </Card>
@@ -29,16 +29,16 @@ function Ballot({ w, all, coach, onNext }: { w: Week; all: Mate[]; coach: boolea
         {!shown.length && <p className="empty">아직 투표 없음</p>}
         <div className="pool att">{shown.map(r => { const v = w.votes[r.key]; return <button key={r.key} disabled={!coach} className={v ? LOOK[v] : ''} aria-label={`${r.name} ${v ? VOTE_NAME[v] : '투표 안 함'}`} onClick={() => w.setVotes(p => nextVote(p, r.key))}><b>{r.name}</b><small>{v ? VOTE_NAME[v] : `${r.pos} ${r.no}`}</small></button> })}</div>
       </Card>
-      {coach && none.length > 0 && <Card title="아직 투표 안 함" right={<span className="cnt">{none.length}명</span>}><p className="names">{none.map(r => r.name).join(', ')}</p></Card>}
-      {coach && <div className="btns"><button className="pri" disabled={!n('O')} onClick={onNext}>타순 짜기</button>{w.state === 'open' ? <button onClick={w.close}>투표 마감</button> : <button onClick={w.reopen}>{w.state === 'before' ? '투표 열기' : '다시 열기'}</button>}</div>}
-    </div>
+      {coach && <div className="btns"><button className="pri" disabled={!n('O')} onClick={onNext}>타순 짜기</button>{w.state === 'open' ? <button onClick={w.close}>투표 마감</button> : <button disabled={w.started} onClick={w.reopen}>{w.state === 'before' ? '투표 열기' : '다시 열기'}</button>}</div>}
+      {coach && <Card title="아직 투표 안 함" right={<span className="cnt">{none.length}명</span>}><p className="names">{none.map(r => r.name).join(', ') || '없음'}</p></Card>}
+    </>
   )
 }
 
 const Sheet = ({ o, children }: { o: Order; children?: React.ReactNode }) => (
   <Card><div className="sheet">
     <h2>{o.team} 오더</h2>
-    <p>{whenWhere(o)}, 상대 {o.opponent}</p>
+    <p>{whenWhere(o)}<br />상대 {o.opponent}</p>
     <table><thead><tr><th>타순</th><th>번호</th><th>이름</th><th>수비</th></tr></thead>
       <tbody>{o.batters.map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p?.no}</td><td>{p?.name}</td><td>{p?.pos}</td></tr>)}
         {'pitcher' in o && <tr><td>투수</td><td>{o.pitcher?.no}</td><td>{o.pitcher?.name}</td><td>투수</td></tr>}</tbody></table>
@@ -47,12 +47,14 @@ const Sheet = ({ o, children }: { o: Order; children?: React.ReactNode }) => (
 )
 const Rest = ({ o }: { o: Order }) => <div className="sheet"><p className="bn"><b>후보</b> {o.bench.map(r => `${r.name}(${r.no})`).join('  ') || '없음'}</p>{o.memo && <p className="bn"><b>메모</b> {o.memo}</p>}</div>
 
-export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
-  const l = useLeague(), T = useTeam(), coach = useCoach(), { all, known, by } = useRoster()
+export function Lineup({ seq, want, go }: { seq?: number; want?: string; go: (h: string) => void }) {
+  const l = useLeague(), T = useTeam(), isCoach = useCoach(), { all, known, by } = useRoster()
   const ahead = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done').sort(cmpGame)
   const g = l.games.find(x => x.seq === seq && sideOf(x, MY_TEAM)) ?? ahead.find(x => x.date >= l.today) ?? ahead[0]
+  // 끝난 경기는 보기만 한다
+  const coach = isCoach && g?.status !== 'done'
   const w = useWeek(g), { votes, lu, setLu, final } = w
-  const [picked, setStep] = useState<Step>(() => (coach ? (w.state === 'open' && !w.mine && !lu.slots.length ? '투표' : '타순') : final ? '라인업' : '투표'))
+  const [picked, setStep] = useState<Step>(() => (want === '투표' ? '투표' : coach ? (w.state === 'open' && !w.mine && !lu.slots.length ? '투표' : '타순') : final ? '라인업' : '투표'))
   // 보는 사람을 바꾸면 없는 단계에 남지 않게
   const step: Step = (coach ? COACH : MATE).includes(picked as never) ? picked : coach ? '타순' : final ? '라인업' : '투표'
   const [copied, setCopied] = useState(''), [saved, setSaved] = useState(''), [busy, setBusy] = useState(false)
@@ -62,7 +64,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const inOrder = (k: string) => slots.some(s => s.key === k)
   const came = all.filter(r => votes[r.key] === 'O')
   const rest = came.filter(r => !inOrder(r.key) && !(dh && lu.pitcher === r.key))
-  const order = useOrder(g, lu, rest), fixed = useOrder(g, final ?? lu, (final?.bench ?? []).flatMap(k => by(k) ?? []))
+  const order = useOrder(g, lu, rest), fixed = useOrder(g, final ?? lu, final ? came.filter(r => r.key !== final.pitcher && !final.slots.some(s => s.key === r.key)) : [])
   const last = useLast(g, votes)
   if (!g || !order || !fixed) return <Card><p className="empty">남은 경기 없음</p></Card>
   const opp = g[otherSide(sideOf(g, MY_TEAM)!)]
@@ -72,7 +74,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const add = (k: string) => setLu(p => {
     if (p.slots.some(s => s.key === k)) return p
     // 비워 둔 자리가 있으면 그 자리부터 채운다
-    const hole = p.slots.findIndex(s => !s.key), want = by(k)!.pos as Position
+    const want = by(k)!.pos as Position, fits = p.slots.findIndex(s => !s.key && s.pos === want), hole = fits < 0 ? p.slots.findIndex(s => !s.key) : fits
     if (hole < 0 && p.slots.length >= 9) return p
     const pos: Position | '' = POSITIONS.includes(want) && !p.slots.some(s => s.pos === want) ? want : ''
     const next = hole < 0 ? [...p.slots, { key: k, pos }] : p.slots.map((s, i) => (i === hole ? { key: k, pos: s.pos || pos } : s))
@@ -81,11 +83,12 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   const move = (i: number, d: number) => setLu(p => { const s = [...p.slots], j = i + d; if (j < 0 || j >= s.length) return p; [s[i], s[j]] = [s[j], s[i]]; return { ...p, slots: s } })
   const setPos = (i: number, pos: Position | '') => setLu(p => ({ ...p, slots: p.slots.map((s, n) => (n === i ? { ...s, pos } : s)) }))
   const drop = (i: number) => setLu(p => ({ ...p, slots: p.slots.filter((_, n) => n !== i) }))
-  const settle = () => { w.confirm(rest.map(r => r.key)); to('출력') }
+  const settle = () => { w.confirm(); to('출력') }
 
   const copy = () => { const t = orderText(order); (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => setCopied('복사됨'), () => setCopied(t)) }
   const save = (f: Form) => { if (busy) return; setBusy(true); setSaved(''); saveFile(f.file(order), f.make(order)).then(setSaved, () => setSaved('저장 안 됨')).finally(() => setBusy(false)) }
-  const check = <p className={'chk' + (problems.length ? '' : ' ok')} role="status">{problems.length ? problems.join(', ') : '9명 완료'}</p>
+  const line = (warn: string[]) => <p className={'chk' + (warn.length ? '' : ' ok')} role="status">{warn.length ? warn.join(', ') : '9명 완료'}</p>
+  const check = line(problems)
 
   const head = (
     <>
@@ -96,7 +99,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
   if (step === '투표') return <div>{head}<Ballot w={w} all={all} coach={coach} onNext={() => to('타순')} /></div>
   if (step === '라인업') return <div>{head}{final ? <div className="grid order"><Sheet o={fixed} /><Card><Rest o={fixed} /></Card></div> : <Card><p className="empty">아직 확정 전</p></Card>}</div>
   if (step === '출력') return (
-    <div>{head}<div className="grid order"><Sheet o={order}><div className="noprint">{check}</div></Sheet>
+    <div>{head}<div className="grid order"><Sheet o={order}><div className="noprint">{line([...(filled.length && !w.settled ? [final ? '고친 것 확정 전' : '확정 전'] : []), ...problems])}</div></Sheet>
       <div><Card title="팀 공유용"><Rest o={order} />
       <div className="btns noprint"><button className="pri" disabled={!filled.length || busy} onClick={() => save(TEAM_FORM)}>{busy ? '저장 중' : '엑셀 저장'}</button><button disabled={!filled.length} onClick={copy}>글자로 복사</button>{typeof window !== 'undefined' && window.self === window.top && <button onClick={() => window.print()}>인쇄</button>}</div>
       {saved && <p className="cnt noprint" role="status">{saved}</p>}
@@ -122,7 +125,7 @@ export function Lineup({ seq, go }: { seq?: number; go: (h: string) => void }) {
           {check}
         </Card>
         <div className="col">
-          <Field lu={{ ...lu, pitcher: dh ? lu.pitcher : '' }} name={k => by(k)?.name ?? ''} />
+          <Field lu={clean(lu)} name={k => by(k)?.name ?? ''} />
           <Card title="남은 참가자" right={<span className="cnt">참석 {came.length}명 중 {rest.length}명</span>}>
             {!came.length && <p className="empty">참석한 선수 없음</p>}
             <div className="pool">{rest.map(r => <button key={r.key} disabled={filled.length >= 9} onClick={() => add(r.key)}><b>{r.name}</b><small>{r.pos} {f3(r.avg)}</small></button>)}</div>

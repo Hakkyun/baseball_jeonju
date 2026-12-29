@@ -59,7 +59,7 @@ it('홈: 루틴 자리에 최근 경기 선발이 수비 자리대로 나온다'
   cleanup()
   // 확정해 둔 라인업이 있으면 그것이 먼저. 지명타자는 따로 적힌다
   const pos = ['지명', '중견', '1루', '3루', '포수', '좌익', '2루', '우익', '유격'], sp = g.pit[sideOf(g, MY_TEAM)!][0]
-  localStorage.setItem(`final-${g.seq}`, JSON.stringify({ gameSeq: g.seq, slots: bat.map((b, i) => ({ key: `rs|${b.name}|${b.no}`, pos: pos[i] })), pitcher: `rs|${sp.name}|${sp.no}`, bench: [], memo: '' }))
+  localStorage.setItem(`final-${g.seq}`, JSON.stringify({ gameSeq: g.seq, slots: bat.map((b, i) => ({ key: `rs|${b.name}|${b.no}`, pos: pos[i] })), pitcher: `rs|${sp.name}|${sp.no}`, memo: '' }))
   render(<App league={blind} />)
   const lab = group('최근 선발').querySelector('svg[role=img]')!.getAttribute('aria-label')!
   expect(lab).toContain(`지명 ${bat[0].name}`); expect(lab).toContain(`투수 ${sp.name}`)

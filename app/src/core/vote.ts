@@ -28,10 +28,15 @@ export function voteWindow(date: string, rule: VoteRule = VOTE_RULE) {
   if (close >= date) close = before
   return { open: `${open}T${rule.openTime}`, close: `${close}T${rule.closeTime}` }
 }
-/** hand: 감독이 손으로 닫거나 다시 연 것. 경기가 시작하면 늘 닫힌다. */
-export function voteState(game: { date: string; time: string; status: string }, now: string, hand?: unknown, rule?: VoteRule): VoteState {
-  if (game.status !== 'before' || now >= `${game.date}T${game.time}`) return 'closed'
-  if (hand === 'open' || hand === 'closed') return hand
+/** 감독이 손으로 여닫은 것과 그때 */
+export interface Hand { to: 'open' | 'closed'; at: string }
+export const toHand = (raw: unknown): Hand | null => { const h = raw as Hand | null; return h && typeof h === 'object' && (h.to === 'open' || h.to === 'closed') && typeof h.at === 'string' ? h : null }
+export const started = (game: { date: string; time: string; status: string }, now: string) => game.status !== 'before' || now >= `${game.date}T${game.time}`
+/** 경기가 시작하면 늘 닫힌다. 닫는 때 전에 손으로 연 것은 닫는 때에 닫히고, 그 뒤에 다시 연 것은 경기 때까지 열린다. */
+export function voteState(game: { date: string; time: string; status: string }, now: string, hand?: Hand | null, rule?: VoteRule): VoteState {
+  if (started(game, now)) return 'closed'
   const w = voteWindow(game.date, rule)
+  if (hand?.to === 'closed') return 'closed'
+  if (hand?.to === 'open') return hand.at > w.close || now <= w.close ? 'open' : 'closed'
   return now < w.open ? 'before' : now <= w.close ? 'open' : 'closed'
 }

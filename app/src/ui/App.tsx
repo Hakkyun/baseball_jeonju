@@ -33,7 +33,7 @@ export function Screen({ path, go }: { path: string[]; go: (h: string) => void }
     case 'game': return <BoxScore key={b} seq={+b} go={go} />
     case 'standings': return <Standings go={go} />
     case 'scout': return <Scout key={b} team={b} go={go} />
-    case 'lineup': return <Lineup key={b} seq={b ? +b : undefined} go={go} />
+    case 'lineup': return <Lineup key={b + '/' + c} seq={b ? +b : undefined} want={c} go={go} />
     default: return <Home go={go} />
   }
 }
@@ -65,7 +65,7 @@ export function App({ league, start }: { league?: League; start?: string }) {
   }, [])
   useEffect(() => { try { scrollTo(0, 0) } catch { /* 시험 환경 */ } }, [cur])
   const path = parse(cur)
-  const root = path[0] in PARENT ? PARENT[path[0]] : path[0]
+  const root = path[0] in PARENT ? PARENT[path[0]] : path[0] in TITLE ? path[0] : ''
   const sub = path[0] in PARENT
   const ours = data.teams.find(t => t.id === MY_TEAM)
   // 머리 그림이 있는 화면은 폰에서 머리줄도 같은 색으로 잇는다
