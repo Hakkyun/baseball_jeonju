@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { batting, cmpGame, doneGames, f2, f3, ip, otherSide, pitching, resultOf, sideOf, standings } from '../core/stats'
+import type { Game } from '../core/types'
 import { MY_TEAM } from '../core/sample'
 import { useStored } from './store'
-import { dayRoutine, todayName, useRoutineDone } from './practice'
+import { FieldMap } from './field'
 import { Badge, Card, dayOf, daysTo, GameRow, md, More, useLeague, useTeam } from './bits'
-import { MY_KEY, type Go } from './screens'
+import { type Go } from './screens'
+import { MY_KEY, nextStep, starters, useCoach, useRoster, useWeek } from './week'
 
 interface Memo { id: number; text: string; date: string }
 /** 팀 공지. 접었을 때는 늘 한 줄. 로그인이 생기면 팀이 같이 본다. */
@@ -13,21 +15,24 @@ function Notice() {
   const [text, setText] = useStored<string | null>('notice-draft', null)
   const [open, setOpen] = useState(false)
   const put = () => { const t = text!.trim(); if (t) setAll(a => [{ id: Date.now(), text: t, date: new Date().toISOString().slice(0, 10) }, ...a]); setText(null) }
-  const last = all[0]
+  const last = all[0], coach = useCoach()
   return (
     <section className="card note">
-      <header><h2>공지</h2>{last ? <button className="one" aria-expanded={open} onClick={() => setOpen(!open)}><b>{open ? '' : last.text}</b><small>{open ? '접기' : all.length > 1 ? `외 ${all.length - 1}건` : md(last.date)}</small></button> : <span className="one none">없음</span>}<button className="more" onClick={() => setText(text ?? '')}>쓰기</button></header>
-      {text !== null && <div className="nw"><textarea aria-label="공지" rows={2} value={text} onChange={e => setText(e.target.value)} /><div className="btns"><button className="pri" disabled={!text.trim()} onClick={put}>올리기</button><button onClick={() => setText(null)}>닫기</button></div></div>}
-      {open && last && <ul>{all.map(m => <li key={m.id}><p>{m.text}<small>{md(m.date)}</small></p><button aria-label="공지 삭제" onClick={() => setAll(a => a.filter(x => x.id !== m.id))}>삭제</button></li>)}</ul>}
+      <header><h2>공지</h2>{last ? <button className="one" aria-expanded={open} onClick={() => setOpen(!open)}><b>{open ? '' : last.text}</b><small>{open ? '접기' : all.length > 1 ? `외 ${all.length - 1}건` : md(last.date)}</small></button> : <span className="one none">없음</span>}{coach && <button className="more" onClick={() => setText(text ?? '')}>쓰기</button>}</header>
+      {coach && text !== null && <div className="nw"><textarea aria-label="공지" rows={2} value={text} onChange={e => setText(e.target.value)} /><div className="btns"><button className="pri" disabled={!text.trim()} onClick={put}>올리기</button><button onClick={() => setText(null)}>닫기</button></div></div>}
+      {open && last && <ul>{all.map(m => <li key={m.id}><p>{m.text}<small>{md(m.date)}</small></p>{coach && <button aria-label="공지 삭제" onClick={() => setAll(a => a.filter(x => x.id !== m.id))}>삭제</button>}</li>)}</ul>}
     </section>
   )
 }
 
-function Today({ go }: { go: Go }) {
-  const d = todayName(), [done, flip] = useRoutineDone()
+/** 최근 경기의 선발을 수비 자리에 놓는다. 자리를 모르면 타순으로 적는다. */
+function Starters({ g, go }: { g?: Game; go: Go }) {
+  const T = useTeam(), { by } = useRoster()
+  const lu = g && starters(g), name = (k: string) => by(k)?.name ?? ''
+  const rows = lu ? [...lu.slots.map((s, i) => [String(i + 1), name(s.key)]), ...(lu.pitcher && !lu.slots.some(s => s.key === lu.pitcher) ? [['투', name(lu.pitcher)]] : [])] : []
   return (
-    <Card title={`${d}요일 루틴`} cls="h-rt" right={<More onClick={() => go('me/루틴')} />}>
-      <ul className="today">{dayRoutine(d).items.map(i => <li key={i.name}><label><input type="checkbox" checked={done.includes(i.name)} onChange={() => flip(i.name)} /><b>{i.name}</b><span>{i.sets}</span></label></li>)}</ul>
+    <Card title="최근 선발" cls="h-sp" right={g && <More onClick={() => go(`game/${g.seq}`)}>{`${md(g.date)} ${T(g[otherSide(sideOf(g, MY_TEAM)!)]).name}`}</More>}>
+      {!lu ? <p className="empty">끝난 경기 없음</p> : lu.slots.some(s => s.key && s.pos) ? <FieldMap small lu={lu} name={name} /> : <ol className="nine">{rows.map(([n, who]) => <li key={n}><i>{n}</i><b>{who}</b></li>)}</ol>}
     </Card>
   )
 }
@@ -44,6 +49,7 @@ export function Home({ go }: { go: Go }) {
   const vs = { 승: 0, 패: 0, 무: 0 }
   if (opp) recent.filter(g => sideOf(g, opp)).forEach(g => vs[resultOf(g, MY_TEAM)!]++)
   const met = (['승', '패', '무'] as const).filter(r => vs[r]).map(r => vs[r] + r).join(' ')
+  const w = useWeek(next), coach = useCoach(), toMe = 'player/' + encodeURIComponent(MY_KEY)
   const left = next ? daysTo(l.today, next.date) : 0
   const from = Math.max(0, Math.min(table.indexOf(my) - 2, table.length - 5))
   const lead = useMemo(() => {
@@ -66,7 +72,7 @@ export function Home({ go }: { go: Go }) {
         <h2>다음 경기</h2>
         <div className="vsr">{side(MY_TEAM, true)}<strong className="dday">{left === 0 ? '오늘' : `D-${left}`}</strong>{side(opp)}</div>
         <p><b>{+next.date.slice(5, 7)}월 {+next.date.slice(8)}일 {dayOf(next.date)}요일 {next.time}</b><span>{next.venue}{met && <i>올해 맞대결 {met}</i>}</span></p>
-        <div className="btns"><button className="pri" onClick={() => go(`lineup/${next.seq}`)}>라인업 짜기</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
+        <div className="btns"><button className="pri" onClick={() => go(`lineup/${next.seq}`)}>{nextStep(w, coach)}</button><button onClick={() => go(`scout/${opp}`)}>상대 보기</button></div>
       </section> : <section className="hero next">
         <h2>{l.season} 시즌</h2>
         <div className="fin"><Badge team={T(MY_TEAM)} size={60} light /><strong>{my.g ? `${my.rank}위` : '경기 전'}</strong></div>
@@ -74,10 +80,10 @@ export function Home({ go }: { go: Go }) {
         <div className="btns"><button className="pri" onClick={() => go('standings')}>순위 보기</button><button onClick={() => go('games')}>경기 보기</button></div>
       </section>}
       <Notice />
-      <Card title="내 기록" cls="h-me" right={<More onClick={() => go('me')} />}>
+      <Card title="내 기록" cls="h-me" right={<More onClick={() => go(toMe)} />}>
         <div className="duo">
-          <button onClick={() => go('me')}><small>타율</small><strong>{b ? f3(b.avg) : '-'}</strong><span>{b ? `${b.h}안타 ${b.rbi}타점` : '출전 없음'}</span><span>{b ? `OPS ${f3(b.ops)}` : ''}</span></button>
-          <button onClick={() => go('me')}><small>방어율</small><strong>{p ? f2(p.era) : '-'}</strong><span>{p ? `${ip(p.outs)}이닝 ${p.so}삼진` : '등판 없음'}</span><span>{p ? `${p.w}승 ${p.l}패` : ''}</span></button>
+          <button onClick={() => go(toMe)}><small>타율</small><strong>{b ? f3(b.avg) : '-'}</strong><span>{b ? `${b.h}안타 ${b.rbi}타점` : '출전 없음'}</span><span>{b ? `OPS ${f3(b.ops)}` : ''}</span></button>
+          <button onClick={() => go(toMe + '/투구')}><small>방어율</small><strong>{p ? f2(p.era) : '-'}</strong><span>{p ? `${ip(p.outs)}이닝 ${p.so}삼진` : '등판 없음'}</span><span>{p ? `${p.w}승 ${p.l}패` : ''}</span></button>
         </div>
       </Card>
       <Card title="최근 경기" cls="h-re" right={<More onClick={() => go('games')} />}>
@@ -89,7 +95,7 @@ export function Home({ go }: { go: Go }) {
             <tr key={s.team} className={s.team === MY_TEAM ? 'me' : ''} onClick={open}><td>{s.g ? s.rank : ''}</td><td className="tl"><button onClick={e => { e.stopPropagation(); open() }}><Badge team={T(s.team)} size={26} /><b>{T(s.team).name}</b></button></td><td>{s.w}</td><td>{s.l}</td><td>{s.d}</td><td><b>{s.pts}</b></td></tr>
           ) })}</tbody></table>
       </Card>
-      <Today go={go} />
+      <Starters g={recent[0]} go={go} />
       <Card title="남은 경기" cls="h-la wideonly" right={<More onClick={() => go('games')} />}>
         <ul>{ahead.slice(1, 5).map(g => <GameRow key={g.seq} g={g} team={MY_TEAM} go={go} />)}</ul>{ahead.length < 2 && <p className="empty">남은 경기 없음</p>}
       </Card>

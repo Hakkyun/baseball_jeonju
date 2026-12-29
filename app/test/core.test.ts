@@ -3,8 +3,9 @@ import { batRates, batting, checkGame, doneGames, f3, ip, pitRates, pitching, pl
 import { sampleLeague, MY_TEAM, ME } from '../src/core/sample'
 import { crc32 } from 'node:zlib'
 import { makeOrder, orderText, TEAM_FORM } from '../src/core/order'
-import { nextVote, toVotes } from '../src/core/vote'
-import { checkLineup, emptyLineup, POSITIONS } from '../src/core/lineup'
+import { fit } from '../src/ui/field'
+import { nextVote, toVotes, voteState, voteWindow } from '../src/core/vote'
+import { checkLineup, emptyLineup, reuse, POSITIONS } from '../src/core/lineup'
 
 describe('예시 리그', () => {
   it('여러 씨앗에서 모든 박스스코어가 스스로 맞는다', () => {
@@ -122,8 +123,42 @@ describe('오더 엑셀', () => {
     expect(files['xl/sharedStrings.xml']).toContain('>07<')
     expect(files['xl/worksheets/sheet1.xml']).not.toContain('<f>')
   })
-  it('투표를 누를 때마다 참석, 불참, 안 함으로 돈다', () => {
+  it('감독이 대신 누를 때마다 참석, 불참, 미정, 안 함으로 돈다', () => {
     let v = toVotes(['a']); expect(v).toEqual({ a: 'O' })
-    v = nextVote(v, 'a'); expect(v).toEqual({ a: 'X' }); v = nextVote(v, 'a'); expect(v).toEqual({}); expect(nextVote(v, 'a')).toEqual({ a: 'O' }); expect(toVotes(null)).toEqual({})
+    for (const want of [{ a: 'X' }, { a: '?' }, {}, { a: 'O' }]) { v = nextVote(v, 'a'); expect(v).toEqual(want) }
+    expect(toVotes(null)).toEqual({}); expect(toVotes({ a: 'O', b: 1, c: '?' })).toEqual({ a: 'O', c: '?' })
   })
+})
+
+describe('투표 여닫기', () => {
+  const g = { date: '2026-07-05', time: '14:00', status: 'before' }
+  it('일요일 경기는 월요일에 열고 금요일 밤에 닫는다', () => {
+    expect(voteWindow('2026-07-05')).toEqual({ open: '2026-06-29T00:00', close: '2026-07-03T23:59' })
+    expect(voteState(g, '2026-06-28T23:59')).toBe('before')
+    expect(voteState(g, '2026-06-29T00:00')).toBe('open')
+    expect(voteState(g, '2026-07-03T23:59')).toBe('open')
+    expect(voteState(g, '2026-07-04T00:00')).toBe('closed')
+  })
+  it('어느 요일 경기든 열린 뒤 경기 전날까지는 닫힌다', () => {
+    for (let i = 0; i < 14; i++) {
+      const date = new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10), w = voteWindow(date)
+      expect(w.open < w.close).toBe(true); expect(w.close.slice(0, 10) < date).toBe(true); expect(new Date(w.open + 'Z').getUTCDay()).toBe(1)
+    }
+  })
+  it('감독이 손으로 여닫아도 경기가 시작하면 닫힌다', () => {
+    expect(voteState(g, '2026-07-02T10:00', 'closed')).toBe('closed')
+    expect(voteState(g, '2026-07-04T10:00', 'open')).toBe('open')
+    expect(voteState(g, '2026-07-05T14:00', 'open')).toBe('closed')
+    expect(voteState({ ...g, status: 'done' }, '2026-07-02T10:00', 'open')).toBe('closed')
+  })
+})
+it('지난 라인업에서 못 오는 사람의 자리는 수비만 남긴다', () => {
+  const from = { gameSeq: 1, slots: [{ key: 'a', pos: '투수' as const }, { key: 'b', pos: '포수' as const }], pitcher: '', bench: ['z'], memo: '지난 메모' }
+  expect(reuse(from, 2, k => k === 'a')).toEqual({ gameSeq: 2, slots: [{ key: 'a', pos: '투수' }, { key: '', pos: '포수' }], pitcher: '', bench: [], memo: '' })
+  expect(checkLineup(reuse(from, 2, k => k === 'a'))[0]).toBe('타순 8자리 비어 있음')
+})
+it('긴 이름은 칸 안에 들어오게 줄인다', () => {
+  expect(fit('변학균', 58, 13)).toEqual({ text: '변학균', size: 13 })
+  expect(fit('남궁민수', 58, 13).text).toBe('남궁민수')
+  const long = fit('Alexander Kim', 58, 13); expect(long.size).toBeGreaterThanOrEqual(11); expect(long.text.endsWith('…')).toBe(true)
 })

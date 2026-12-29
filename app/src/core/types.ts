@@ -1,3 +1,5 @@
+import type { Votes } from './vote'
+
 export type Side = 'home' | 'away'
 export type GameStatus = 'before' | 'playing' | 'done'
 
@@ -28,4 +30,9 @@ export interface Game {
 
 export interface Person { name: string; no: string; pos: string }
 /** roster: 기록이 없어도 라인업에 넣을 수 있는 우리 팀 명단 */
-export interface League { roster?: Person[];  season: number; name: string; today: string; sample: boolean; teams: Team[]; games: Game[] }
+export interface League {
+  roster?: Person[]
+  /** 경기마다 처음에 채워 둘 투표. 예시 기록에서만 쓴다 */ votes?: Record<number, Votes>
+  /** 지금 때 YYYY-MM-DDTHH:MM. 없으면 기기의 시계 */ now?: string
+  season: number; name: string; today: string; sample: boolean; teams: Team[]; games: Game[]
+}

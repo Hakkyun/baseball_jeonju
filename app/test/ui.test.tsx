@@ -13,7 +13,7 @@ const names = () => screen.getAllByRole('row').slice(1).map(r => r.querySelector
 it('모든 화면이 오류 없이 열린다', { timeout: 60000 }, () => {
   const err = vi.spyOn(console, 'error')
   const keys = batting(l.games).map(b => 'player/' + encodeURIComponent(b.key))
-  for (const h of ['', 'squad', 'games', 'standings', 'lineup', 'me', 'me/일정', 'me/일지', 'me/루틴', 'me/연습', 'nope', 'player/x', 'game/1', 'scout/zz', ...l.games.map(g => `game/${g.seq}`), ...l.teams.map(t => `scout/${t.id}`), ...keys, ...keys.map(k => k + '/투구')]) { render(<App start={h} />); cleanup() }
+  for (const h of ['', 'squad', 'games', 'standings', 'lineup', 'me', 'me/루틴', 'nope', 'player/x', 'game/1', 'scout/zz', ...l.games.map(g => `game/${g.seq}`), ...l.teams.map(t => `scout/${t.id}`), ...keys, ...keys.map(k => k + '/투구')]) { render(<App start={h} />); cleanup() }
   expect(err).not.toHaveBeenCalled()
 })
 const h1 = () => screen.getByRole('heading', { level: 1 }).textContent
@@ -60,7 +60,12 @@ it('주소를 못 바꾸는 창에서도 오가고 돌아온다', () => {
 })
 /** 라인업을 열고, 투표 전이면 모두 참석으로 두고 타순으로 간다 */
 const openLineup = (start = 'lineup', league = l) => { render(<App league={league} start={start} />); toOrder() }
-const toOrder = () => { if (screen.getByRole('tab', { name: '투표' }).getAttribute('aria-selected') === 'true') { if (screen.queryByRole('button', { name: /^(모두|나머지) 참석$/ })) click(/^(모두|나머지) 참석$/); click('타순 짜기') } }
+const toOrder = () => {
+  if (screen.getByRole('tab', { name: '투표' }).getAttribute('aria-selected') !== 'true') return
+  const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.att button')]
+  chips().forEach((_, i) => { while (!chips()[i].classList.contains('on')) fireEvent.click(chips()[i]) })
+  click('타순 짜기')
+}
 it('시즌 시작 전에도 열리고 첫 경기 라인업을 짤 수 있다', () => {
   const z = sampleLeague(202, 0)
   for (const h of ['', 'squad', 'games', 'standings', 'me', 'scout/bd']) { render(<App league={z} start={h} />); expect(document.querySelector('.m')).toBeNull(); cleanup() }
@@ -143,7 +148,7 @@ it('라인업: 채우고, 지명타자, 저장, 오더지', () => {
   cleanup()
   openLineup()
   expect(document.querySelectorAll('.lu b')[1].textContent).toBe(first)
-  click('저장하고 출력')
+  click('확정하기')
   const t = within(screen.getByRole('table'))
   expect(t.getAllByRole('row')).toHaveLength(11)
   const put = vi.fn(() => Promise.resolve())
@@ -159,103 +164,12 @@ it('다른 경기의 라인업과 섞이지 않는다', () => {
   openLineup(`lineup/${next[0].seq}`)
   fireEvent.click(document.querySelector('.pool button')!)
   fireEvent.change(screen.getByLabelText('경기'), { target: { value: String(next[1].seq) } })
+  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
   expect(document.querySelectorAll('.att .on')).toHaveLength(0)
   toOrder()
   expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(0)
   fireEvent.change(screen.getByLabelText('경기'), { target: { value: String(next[0].seq) } })
   expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
-})
-it('일지: 지난 목표를 이어받아 저장하고 다시 열어도 남는다', () => {
-  render(<App start="me/일지" />)
-  expect(screen.getAllByText('승승장구 락').length).toBe(1)
-  click('일지 쓰기')
-  const sel = screen.getByLabelText('경기') as HTMLSelectElement
-  fireEvent.change(sel, { target: { value: '' } })
-  expect(document.querySelectorAll('.hw').length).toBeGreaterThan(0)
-  click('됨')
-  fireEvent.change(screen.getByLabelText('상대'), { target: { value: '시험 상대' } })
-  fireEvent.change(screen.getByLabelText('점수'), { target: { value: '7:5' } })
-  fireEvent.change(screen.getByLabelText('다음 경기 목표'), { target: { value: '초구 스트라이크\n\n퀵모션\n' } })
-  click('저장')
-  cleanup()
-  render(<App start="me/일지" />)
-  expect(screen.getByText('시험 상대')).toBeTruthy()
-  expect(screen.getByText('7:5')).toBeTruthy()
-  click('일지 쓰기')
-  fireEvent.change(screen.getByLabelText('경기'), { target: { value: '' } })
-  expect([...document.querySelectorAll('.hw > span')].map(x => x.textContent)).toEqual(['초구 스트라이크', '퀵모션'])
-  click('닫기')
-  if (!screen.queryByRole('button', { name: '삭제' })) fireEvent.click(screen.getByText('시험 상대'))
-  click('삭제')
-  expect(screen.getByText('시험 상대')).toBeTruthy()
-  click('삭제 확인')
-  expect(screen.queryByText('시험 상대')).toBeNull()
-})
-it('일지: 리그 경기를 고르면 내 기록이 채워지고 사구를 적으면 볼넷에서 빠진다', () => {
-  render(<App start="me/일지" />)
-  click('일지 쓰기')
-  const sel = screen.getByLabelText('경기') as HTMLSelectElement
-  const mine = (g: typeof l.games[number]) => { const s = sideOf(g, MY_TEAM); return s && g.pit[s].find(p => p.name === '변학균') }
-  const g = doneGames(l).reverse().find(x => (mine(x)?.bb ?? 0) > 1 && [...sel.options].some(o => o.value === String(x.seq)))!
-  fireEvent.change(sel, { target: { value: String(g.seq) } })
-  const p = mine(g)!, v = (n: string) => (screen.getByLabelText(n) as HTMLInputElement).value
-  expect([v('투구수'), v('삼진'), v('자책'), v('볼넷'), v('사구')]).toEqual([p.np, p.so, p.er, p.bb, 0].map(String))
-  fireEvent.change(screen.getByLabelText('사구'), { target: { value: '1' } })
-  expect([v('볼넷'), v('사구')]).toEqual([String(p.bb - 1), '1'])
-  click('저장')
-  click('일지 쓰기')
-  expect([...(screen.getByLabelText('경기') as HTMLSelectElement).options].map(o => o.value)).not.toContain(String(g.seq))
-  click('닫기')
-})
-it('일지: 투수 합계가 지금 페이지와 같다', () => {
-  render(<App start="me/일지" />)
-  const c = Object.fromEntries([...document.querySelectorAll('.jrn .cells')[0].querySelectorAll('div')].map(d => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]))
-  // games.json 다섯 경기: 아웃 31, 자책 20
-  expect(c['이닝']).toBe('10.1')
-  expect(c['방어율']).toBe((20 / (31 / 3) * 7).toFixed(2))
-  expect(c['승-패-세']).toBe('0-2-0')
-  expect(c['실점(자책)']).toBe('41(20)')
-})
-it('일정: 뛴 경기, 빠진 경기, 남은 경기를 나눈다', () => {
-  render(<App start="me/일정" />)
-  const n = (c: string) => document.querySelectorAll('.sch li' + c).length
-  const text = document.querySelector('.legend')!.textContent
-  expect(n('')).toBe(21)
-  expect(text).toBe(`출전 ${n('.in')}불참 ${n('.out')}남음 ${21 - n('.in') - n('.out')}`)
-  expect(n('.in') + n('.out')).toBe(15)
-})
-it('투표에서 참석한 사람만 타순 후보가 되고 불참으로 바뀌면 알려 준다', () => {
-  localStorage.clear()
-  render(<App start="lineup" />)
-  const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.att button')]
-  const total = chips().length
-  expect((screen.getByRole('button', { name: '타순 짜기' }) as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
-  expect(document.querySelectorAll('.pool button')).toHaveLength(0)
-  expect(screen.getByText('참석한 선수 없음')).toBeTruthy()
-  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
-  for (let i = 0; i < 11; i++) fireEvent.click(chips()[i])
-  fireEvent.click(chips()[10])
-  expect(screen.getByText('참석 10, 불참 1')).toBeTruthy()
-  click('타순 짜기')
-  expect(document.querySelectorAll('.pool button')).toHaveLength(10)
-  fireEvent.click(document.querySelector('.pool button')!)
-  const nm = document.querySelector('.lu b')!.textContent!
-  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
-  click(`${nm} 참석`)
-  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
-  expect(screen.getByRole('status').textContent).toContain(`${nm} 불참`)
-  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
-  click(`${nm} 불참`)
-  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
-  expect(screen.getByRole('status').textContent).toContain(`${nm} 투표 안 함`)
-  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
-  click('나머지 참석')
-  expect(document.querySelectorAll('.att .on')).toHaveLength(total - 1)
-  expect(document.querySelectorAll('.att .no-go')).toHaveLength(1)
-  click('모두 지우기')
-  expect(document.querySelectorAll('.att .on, .att .no-go')).toHaveLength(0)
-  localStorage.clear()
 })
 it('투수가 불참으로 바뀌어도 이름이 남고 알려 준다', () => {
   const g = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]
@@ -277,16 +191,16 @@ it('명단에서 빠진 선수는 이름이 남고 알려 준다. 깨진 저장�
   localStorage.setItem(`lineup-${seq}`, JSON.stringify({ gameSeq: seq, slots: [{ key: 'rs|옛선수|99', pos: '포수' }], pitcher: '' }))
   render(<App start="lineup" />)
   expect(screen.getByRole('status').textContent).toMatch(/^옛선수 명단에 없음, /)
-  click('저장하고 출력')
+  click('확정하기')
   expect(screen.getAllByRole('row')[1].textContent).toBe('199옛선수포수')
   cleanup()
-  for (const v of ['null', '{}', '[]', '{"slots":[null,1]}', '깨짐']) { localStorage.setItem(`lineup-${seq}`, v); localStorage.setItem(`attend-${seq}`, v); render(<App start="lineup" />); expect(h1()).toBe('라인업'); cleanup(); render(<App start={`game/${seq}`} />); expect(h1()).toBe('경기'); cleanup() }
+  for (const v of ['null', '{}', '[]', '{"slots":[null,1]}', '깨짐']) { localStorage.setItem(`lineup-${seq}`, v); localStorage.setItem(`final-${seq}`, v); localStorage.setItem(`gate-${seq}`, v); localStorage.setItem(`attend-${seq}`, v); render(<App start="lineup" />); expect(h1()).toBe('라인업'); cleanup(); render(<App start={`game/${seq}`} />); expect(h1()).toBe('경기'); cleanup() }
   localStorage.clear()
 })
 it('출력: 팀 공유용은 엑셀로 저장하고 제출용은 양식을 기다린다', async () => {
   openLineup()
   for (let i = 0; i < 9; i++) fireEvent.click(document.querySelector('.pool button')!)
-  click('저장하고 출력')
+  click('확정하기')
   expect(screen.getByText('리그 양식 준비 중')).toBeTruthy()
   const save = vi.fn((_: { filename: string; data: Blob }) => Promise.resolve({ status: 'saved' }))
   vi.stubGlobal('claude', { use: () => Promise.resolve({ save }) })
@@ -310,21 +224,16 @@ it('출력: 팀 공유용은 엑셀로 저장하고 제출용은 양식을 기�
   vi.unstubAllGlobals()
   localStorage.clear()
 })
-it('저장한 라인업이 남은 경기 화면에 보인다', () => {
+it('확정한 라인업이 남은 경기 화면에 보인다', () => {
   openLineup()
   fireEvent.click(document.querySelector('.pool button')!)
+  click('확정하기')
+  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
   const nm = document.querySelector('.lu b')!.textContent!
   const seq = (screen.getByLabelText('경기') as HTMLSelectElement).value
   cleanup()
   render(<App start={`game/${seq}`} />)
   expect(document.querySelector('.mini b')!.textContent).toBe(nm)
-})
-it('워밍업: 동작을 누르면 그 자리에서 설명이 열린다', () => {
-  render(<App start="me/루틴" />)
-  fireEvent.click(screen.getByRole('tab', { name: '정규 50분' }))
-  click('피전포즈')
-  expect(document.querySelector('.mv h3')!.textContent).toContain('피전포즈')
-  fireEvent.click(screen.getByRole('tab', { name: '주간' }))
 })
 it('공지를 올리고 지운다', () => {
   render(<App />)
@@ -350,15 +259,6 @@ it('시즌이 끝나면 홈에 최종 순위가 나온다', () => {
   expect(screen.getByText('2026 시즌')).toBeTruthy()
   expect(screen.queryByText('다음 경기')).toBeNull()
 })
-it('저장이 막힌 창에서도 라인업을 짤 수 있다', () => {
-  vi.stubGlobal('localStorage', { getItem() { throw new Error('막힘') }, setItem() { throw new Error('막힘') }, clear() {} })
-  openLineup()
-  fireEvent.click(document.querySelector('.pool button')!)
-  expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
-  click('순위'); click('라인업')
-  expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
-  vi.unstubAllGlobals()
-})
 
 it('순위의 맞대결 표는 양쪽에서 보아도 맞는다', () => {
   render(<App start="standings" />)
@@ -373,8 +273,6 @@ it('순위의 맞대결 표는 양쪽에서 보아도 맞는다', () => {
 
 it('라인업에서 자리를 정하면 수비 배치에 이름이 뜬다', () => {
   openLineup()
-  const clear = screen.getByRole('button', { name: '비우기' }) as HTMLButtonElement
-  if (!clear.disabled) fireEvent.click(clear)
   const field = document.querySelector('.field')!
   expect(field.textContent).not.toContain('변학균')
   fireEvent.click(screen.getByRole('button', { name: /변학균/ }))
@@ -405,9 +303,11 @@ it('PC의 경기별 표는 폰의 경기별 줄과 같은 경기를 보인다', 
   expect(rows.reduce((a, r) => a + +r.children[6].textContent!, 0)).toBe(25)
 })
 
-it('안 끝난 경기의 제목은 경기이고 저장한 라인업이 수비 배치에도 나온다', () => {
+it('안 끝난 경기의 제목은 경기이고 확정한 라인업이 수비 배치에도 나온다', () => {
   openLineup()
   fireEvent.click(document.querySelector('.pool button')!)
+  click('확정하기')
+  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
   const nm = document.querySelector('.lu b')!.textContent!, seq = (screen.getByLabelText('경기') as HTMLSelectElement).value
   cleanup()
   render(<App start={`game/${seq}`} />)
@@ -418,4 +318,78 @@ it('우리 팀이 없거나 주소가 덜 적혀도 멈추지 않는다', () => 
   for (const h of ['player', 'game', 'scout']) { render(<App start={h} />); cleanup() }
   render(<App league={{ ...l, teams: l.teams.filter(t => t.id !== MY_TEAM) }} start="squad" />)
   expect(h1()).toBe('선수단')
+})
+it('경기 주간: 팀원이 투표하고, 감독이 마감하고 지난 라인업을 고쳐 확정하면 팀원에게 보인다', () => {
+  render(<App />)
+  const as = (v: string) => fireEvent.change(screen.getByLabelText('보는 사람'), { target: { value: v } })
+  as('팀원')
+  expect(screen.queryByRole('button', { name: '쓰기' })).toBeNull()
+  click('참석 투표')
+  expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['투표', '라인업'])
+  // 팀원에게는 안 한 사람이 보이지 않고 남의 표는 못 고친다
+  expect(screen.queryByText('아직 투표 안 함')).toBeNull()
+  expect([...document.querySelectorAll<HTMLButtonElement>('.att button')].every(b => b.disabled)).toBe(true)
+  expect(screen.getByText('참석 10, 미정 1, 불참 1')).toBeTruthy()
+  click('참석')
+  expect(screen.getByText('참석 11, 미정 1, 불참 1')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: '라인업' }))
+  expect(screen.getByText('아직 확정 전')).toBeTruthy()
+  as('감독')
+  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
+  expect(screen.getByRole('heading', { name: '아직 투표 안 함' })).toBeTruthy()
+  expect(document.querySelector('.names')!.textContent!.split(', ')).toHaveLength(1)
+  click('투표 마감')
+  expect(screen.getByText('마감됨')).toBeTruthy()
+  expect((screen.getByRole('button', { name: '참석' }) as HTMLButtonElement).disabled).toBe(true)
+  click('타순 짜기')
+  click('지난 라인업 가져오기')
+  expect(document.querySelectorAll('.lu li:not(.none)').length).toBeGreaterThanOrEqual(9)
+  for (let i = document.querySelectorAll('.lu .hole').length; i > 0; i--) fireEvent.click(document.querySelector('.pool button')!)
+  expect(document.querySelectorAll('.lu .hole')).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toBe('9명 완료')
+  const nm = document.querySelector('.lu b')!.textContent!
+  click('확정하기')
+  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
+  expect((screen.getByRole('button', { name: '확정됨' }) as HTMLButtonElement).disabled).toBe(true)
+  as('팀원')
+  fireEvent.click(screen.getByRole('tab', { name: '라인업' }))
+  expect(screen.getAllByRole('row')[1].textContent).toContain(nm)
+  // 감독이 고치는 동안에는 확정한 것이 그대로 보인다
+  as('감독')
+  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
+  click('아래로')
+  expect(screen.getByRole('button', { name: '다시 확정하기' })).toBeTruthy()
+  as('팀원')
+  fireEvent.click(screen.getByRole('tab', { name: '라인업' }))
+  expect(screen.getAllByRole('row')[1].textContent).toContain(nm)
+  localStorage.clear()
+})
+it('참석만 후보가 되고, 바뀐 표는 타순에서 알려 준다', () => {
+  render(<App start="lineup" />)
+  fireEvent.click(screen.getByRole('tab', { name: '타순' }))
+  expect(document.querySelectorAll('.pool button')).toHaveLength(10)
+  fireEvent.click(document.querySelector('.pool button')!)
+  const nm = document.querySelector('.lu b')!.textContent!
+  const say = (from: string, want: string) => { fireEvent.click(screen.getByRole('tab', { name: '투표' })); click(`${nm} ${from}`); fireEvent.click(screen.getByRole('tab', { name: '타순' })); expect(screen.getByRole('status').textContent).toContain(`${nm} ${want}`) }
+  say('참석', '불참'); say('불참', '미정'); say('미정', '투표 안 함')
+})
+it('아직 열리지 않은 경기는 투표할 수 없고 열리는 날이 보인다', () => {
+  const later = l.games.filter(g => sideOf(g, MY_TEAM) && g.status !== 'done')[1]
+  render(<App start={`lineup/${later.seq}`} />)
+  fireEvent.click(screen.getByRole('tab', { name: '투표' }))
+  expect(screen.getByText(/^\d+\/\d+ \(월\)부터$/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: '참석' }) as HTMLButtonElement).disabled).toBe(true)
+  click('투표 열기')
+  click('참석')
+  expect(screen.getByText('참석 1, 미정 0, 불참 0')).toBeTruthy()
+})
+// 막힌 창에서 적은 것은 켜 둔 동안 남으므로 맨 끝에 둔다
+it('저장이 막힌 창에서도 라인업을 짤 수 있다', () => {
+  vi.stubGlobal('localStorage', { getItem() { throw new Error('막힘') }, setItem() { throw new Error('막힘') }, clear() {} })
+  openLineup()
+  fireEvent.click(document.querySelector('.pool button')!)
+  expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
+  click('순위'); click('라인업')
+  expect(document.querySelectorAll('.lu li:not(.none)')).toHaveLength(1)
+  vi.unstubAllGlobals()
 })

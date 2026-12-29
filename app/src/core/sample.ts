@@ -1,5 +1,6 @@
 import type { BatLine, Game, League, PitLine, Side, Team } from './types'
 import { POSITIONS } from './lineup'
+import type { Votes } from './vote'
 
 /** 화면을 채우는 예시 리그. 우리 팀을 뺀 팀 이름과 선수, 기록은 전부 지어낸 것이다. */
 export const TEAMS: Team[] = [
@@ -192,5 +193,9 @@ export function sampleLeague(seed = 202, played = 15): League {
       else games.push({ seq, date, time, venue, status: 'before', home, away, score: { home: 0, away: 0 }, innings: { home: [], away: [] }, bat: { home: [], away: [] }, pit: { home: [], away: [] } })
     }
   })
-  return { season: 2026, name: '일요 5부', today: '2026-07-02', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
+  // 다음 경기 투표는 하던 중으로 채워 둔다. 나와 한 명은 아직 안 했다.
+  const next = games.find(g => g.status === 'before' && (g.home === MY_TEAM || g.away === MY_TEAM))
+  const others = ros[MY_TEAM].filter(p => p.name !== ME.name)
+  const votes: Votes = Object.fromEntries(others.slice(0, -1).map((p, i, a) => [`${MY_TEAM}|${p.name}|${p.no}`, i === a.length - 1 ? 'X' : i === a.length - 2 ? '?' : 'O']))
+  return { votes: next ? { [next.seq]: votes } : {}, season: 2026, name: '일요 5부', today: '2026-07-02', now: '2026-07-02T19:00', sample: true, teams: TEAMS, games, roster: ros[MY_TEAM].map(p => ({ name: p.name, no: p.no, pos: p.pos })) }
 }

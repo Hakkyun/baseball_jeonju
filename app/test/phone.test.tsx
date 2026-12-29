@@ -23,7 +23,7 @@ it('폰 홈: 다음 경기가 맨 위에 있고 두 단추가 맞는 화면을 �
   expect(t).toContain('올해 맞대결 ' + ['승', '패', '무'].filter(c).map(r => c(r) + r).join(' '))
   fireEvent.click(within(hero()).getByRole('button', { name: '상대 보기' })); expect(h1()).toBe('상대 보기'); cleanup()
   history.replaceState(null, '', '#/'); render(<App />)
-  fireEvent.click(within(hero()).getByRole('button', { name: '라인업 짜기' })); expect(h1()).toBe('라인업')
+  fireEvent.click(within(hero()).getByRole('button', { name: '참석 투표' })); expect(h1()).toBe('라인업')
 })
 it('폰 홈: 최근 경기 점수와 순위가 기록과 같다', () => {
   render(<App />)
@@ -46,9 +46,23 @@ it('폰 홈: 공지는 한 줄만 보이고 펼치면 모두 보이고 지울 �
   fireEvent.click(screen.getAllByRole('button', { name: '공지 삭제' })[0]); expect(screen.queryByText('일요일 1시 도착')).toBeNull(); expect(screen.getByText('회비 이번 주까지')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '공지 삭제' })); expect(within(group('공지')).getByText('없음')).toBeTruthy()
 })
-it('폰 홈: 루틴 체크가 남는다', () => {
-  render(<App />); const box = screen.getAllByRole<HTMLInputElement>('checkbox')[0]; fireEvent.click(box); expect(box.checked).toBe(true); cleanup()
-  render(<App />); expect(screen.getAllByRole<HTMLInputElement>('checkbox')[0].checked).toBe(true)
+it('홈: 루틴 자리에 최근 경기 선발이 수비 자리대로 나온다', () => {
+  render(<App />)
+  const g = mine.filter(g => g.status === 'done').at(-1)!, bat = g.bat[sideOf(g, MY_TEAM)!]
+  const at = group('최근 선발').querySelector('svg[role=img]')!.getAttribute('aria-label')!
+  bat.forEach(b => expect(at).toContain(`${b.pos} ${b.name}`))
+  cleanup()
+  // 수비 위치를 모르는 기록이면 타순으로
+  const blind = { ...l, games: l.games.map(x => (x.seq === g.seq ? { ...x, bat: { home: x.bat.home.map(b => ({ ...b, pos: '' })), away: x.bat.away.map(b => ({ ...b, pos: '' })) } } : x)) }
+  render(<App league={blind} />)
+  expect([...group('최근 선발').querySelectorAll('.nine b')].slice(0, 9).map(b => b.textContent)).toEqual(bat.map(b => b.name))
+  cleanup()
+  // 확정해 둔 라인업이 있으면 그것이 먼저. 지명타자는 따로 적힌다
+  const pos = ['지명', '중견', '1루', '3루', '포수', '좌익', '2루', '우익', '유격'], sp = g.pit[sideOf(g, MY_TEAM)!][0]
+  localStorage.setItem(`final-${g.seq}`, JSON.stringify({ gameSeq: g.seq, slots: bat.map((b, i) => ({ key: `rs|${b.name}|${b.no}`, pos: pos[i] })), pitcher: `rs|${sp.name}|${sp.no}`, bench: [], memo: '' }))
+  render(<App league={blind} />)
+  const lab = group('최근 선발').querySelector('svg[role=img]')!.getAttribute('aria-label')!
+  expect(lab).toContain(`지명 ${bat[0].name}`); expect(lab).toContain(`투수 ${sp.name}`)
 })
 it('폰 홈: 시즌 전과 끝난 뒤에도 같은 자리에 같은 묶음이 있다', () => {
   const heads = () => screen.getAllByRole('heading', { level: 2 }).slice(1).map(h => h.textContent)
