@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { batRates, batting, checkGame, doneGames, f3, ip, pitRates, pitching, playerKey, playerLog, sideOf, standings, threats } from '../src/core/stats'
 import { sampleLeague, MY_TEAM, ME } from '../src/core/sample'
+import { crc32 } from 'node:zlib'
+import { makeOrder, orderText, TEAM_FORM } from '../src/core/order'
+import { nextVote, toVotes } from '../src/core/vote'
 import { checkLineup, emptyLineup, POSITIONS } from '../src/core/lineup'
 
 describe('예시 리그', () => {
@@ -90,5 +93,37 @@ describe('라인업', () => {
     const slots = nine.map((s, i) => (i === 0 ? { ...s, pos: '지명' as const } : s))
     expect(checkLineup({ ...emptyLineup(1), slots })).toEqual(['투수 없음'])
     expect(checkLineup({ ...emptyLineup(1), slots, pitcher: 'x' })).toEqual([])
+  })
+})
+
+describe('오더 엑셀', () => {
+  const who = (k: string) => (k ? { name: k, no: k === '가' ? '07' : '10', pos: '투수' } : undefined)
+  const game = { team: 'Rising Star', opponent: '만루<클럽>', home: true, date: '2026-07-05', day: '일', time: '14:00', venue: '진안야구장' }
+  const lu = { gameSeq: 1, slots: [{ key: '가', pos: '지명' as const }, { key: '=나&', pos: '포수' as const }], pitcher: '다', bench: [], memo: '메모\n둘째 줄' }
+  it('아홉 자리와 투수를 담고 글자 복사와 내용이 같다', () => {
+    const o = makeOrder(lu, game, who, [])
+    expect(o.batters).toHaveLength(9)
+    expect(o.pitcher).toEqual({ name: '다', no: '10', pos: '투수' })
+    expect(orderText(o)).toBe('Rising Star 오더\n7월 5일 (일) 14:00 진안야구장\n상대 만루<클럽>\n\n1. 가 지명\n2. =나& 포수\n투수 다\n\n메모\n둘째 줄')
+    expect('pitcher' in makeOrder({ ...lu, slots: [] }, game, who, [])).toBe(false)
+  })
+  it('zip 안의 글자와 검사값이 맞다', () => {
+    const b = TEAM_FORM.make(makeOrder(lu, game, who, [{ name: '라', no: '3', pos: '우익' }]))
+    const d = new DataView(b.buffer), files: Record<string, string> = {}
+    let p = 0
+    while (d.getUint32(p, true) === 0x04034b50) {
+      const n = d.getUint32(p + 18, true), w = d.getUint16(p + 26, true), name = new TextDecoder().decode(b.slice(p + 30, p + 30 + w)), data = b.slice(p + 30 + w, p + 30 + w + n)
+      expect(crc32(data)).toBe(d.getUint32(p + 14, true))
+      files[name] = new TextDecoder().decode(data); p += 30 + w + n
+    }
+    expect(Object.keys(files)).toHaveLength(7)
+    expect(files['xl/sharedStrings.xml']).toContain('=나&amp;')
+    expect(files['xl/sharedStrings.xml']).toContain('만루&lt;클럽&gt;')
+    expect(files['xl/sharedStrings.xml']).toContain('>07<')
+    expect(files['xl/worksheets/sheet1.xml']).not.toContain('<f>')
+  })
+  it('투표를 누를 때마다 참석, 불참, 안 함으로 돈다', () => {
+    let v = toVotes(['a']); expect(v).toEqual({ a: 'O' })
+    v = nextVote(v, 'a'); expect(v).toEqual({ a: 'X' }); v = nextVote(v, 'a'); expect(v).toEqual({}); expect(nextVote(v, 'a')).toEqual({ a: 'O' }); expect(toVotes(null)).toEqual({})
   })
 })
